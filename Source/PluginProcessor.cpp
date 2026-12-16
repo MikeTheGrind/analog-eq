@@ -14,12 +14,15 @@ struct FactoryPreset
     std::array<float, 7> frequency;
     std::array<float, 7> gain;
     std::array<float, 7> q;
+    int instrument = -1; // 0 = guitar, 1 = bass
+    int stringCount = 0;
+    const char* tuningName = nullptr;
 };
 
 // Profiles are starting points for different sources and arrangements.
 // Values are intentionally moderate; the correct setting depends on the recording,
 // tuning, pickups, microphone, arrangement and gain staging.
-const std::array<FactoryPreset, 28> factoryPresets {{
+const std::array<FactoryPreset, 51> factoryPresets {{
     { "Init / Flat", "Neutral starting point with no added EQ or saturation.", 0.0f, 0.0f, 0.0f,
       {{35, 100, 350, 1800, 5000, 12000, 19000}},
       {{0, 0, 0, 0, 0, 0, 0}},
@@ -117,6 +120,107 @@ const std::array<FactoryPreset, 28> factoryPresets {{
       {{0, 2.0f, -1.5f, 0.6f, 1.1f, 0.4f, 0}},
       {{0.707f, 0.9f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} },
 
+
+    // EXTENDED-RANGE GUITAR PRESETS
+    { "GTR 7 | B Standard Tight", "Seven-string standard B setup with tight low end and pick definition.", 12.0f, 24.0f, -0.8f,
+      {{78, 105, 290, 950, 3600, 10500, 15000}},
+      {{0, -1.0f, -2.6f, -0.7f, 3.0f, 1.0f, 0}},
+      {{0.707f, 0.8f, 1.1f, 1.0f, 0.9f, 0.707f, 0.707f}}, 0, 7, "B Standard" },
+    { "GTR 7 | Drop A Tight", "Seven-string Drop A: retains the low A fundamental while controlling bloom.", 14.0f, 27.0f, -0.9f,
+      {{48, 95, 270, 900, 3900, 10800, 14800}},
+      {{0, -1.5f, -2.8f, -0.6f, 3.2f, 1.0f, 0}},
+      {{0.707f, 0.85f, 1.1f, 1.0f, 0.88f, 0.707f, 0.707f}}, 0, 7, "Drop A" },
+    { "GTR 7 | Drop G Extended", "Seven-string Drop G with controlled sub energy and clear upper mids.", 17.0f, 31.0f, -1.0f,
+      {{42, 85, 250, 850, 4100, 10500, 14500}},
+      {{0, -1.8f, -2.5f, -0.4f, 3.4f, 0.8f, 0}},
+      {{0.707f, 0.85f, 1.1f, 1.0f, 0.85f, 0.707f, 0.707f}}, 0, 7, "Drop G" },
+    { "GTR 8 | F# Standard", "Eight-string F# standard: extended low range with precise attack.", 18.0f, 32.0f, -1.1f,
+      {{38, 90, 260, 900, 4200, 11200, 15200}},
+      {{0, -2.0f, -2.6f, -0.5f, 3.4f, 1.0f, 0}},
+      {{0.707f, 0.85f, 1.1f, 1.0f, 0.85f, 0.707f, 0.707f}}, 0, 8, "F# Standard" },
+    { "GTR 8 | Drop E", "Eight-string Drop E: deep fundamental with focused low-mid control.", 20.0f, 35.0f, -1.2f,
+      {{34, 82, 240, 850, 4000, 10800, 14800}},
+      {{0, -2.0f, -2.8f, -0.5f, 3.2f, 0.9f, 0}},
+      {{0.707f, 0.85f, 1.15f, 1.0f, 0.88f, 0.707f, 0.707f}}, 0, 8, "Drop E" },
+    { "GTR 8 | Drop D", "Eight-string Drop D: preserves the low D attack and avoids excessive sub build-up.", 22.0f, 36.0f, -1.3f,
+      {{31, 78, 230, 900, 4200, 11000, 15000}},
+      {{0, -1.8f, -2.6f, -0.4f, 3.5f, 1.0f, 0}},
+      {{0.707f, 0.85f, 1.15f, 1.0f, 0.88f, 0.707f, 0.707f}}, 0, 8, "Drop D" },
+    { "GTR 9 | C# Standard", "Nine-string C# standard: extended-range voicing with a firm low register.", 20.0f, 34.0f, -1.2f,
+      {{30, 80, 250, 900, 4300, 11200, 15000}},
+      {{0, -2.0f, -2.5f, -0.4f, 3.1f, 1.0f, 0}},
+      {{0.707f, 0.85f, 1.1f, 1.0f, 0.88f, 0.707f, 0.707f}}, 0, 9, "C# Standard" },
+    { "GTR 9 | Drop B", "Nine-string Drop B: keeps the extreme low B readable in dense arrangements.", 22.0f, 37.0f, -1.4f,
+      {{28, 75, 230, 850, 4200, 11000, 14800}},
+      {{0, -2.0f, -2.8f, -0.4f, 3.3f, 0.9f, 0}},
+      {{0.707f, 0.85f, 1.15f, 1.0f, 0.88f, 0.707f, 0.707f}}, 0, 9, "Drop B" },
+    { "GTR 9 | Drop A", "Nine-string Drop A: low-end-aware contour for extreme low tunings.", 24.0f, 40.0f, -1.5f,
+      {{26, 72, 220, 820, 4200, 10800, 14500}},
+      {{0, -2.0f, -2.7f, -0.3f, 3.4f, 0.8f, 0}},
+      {{0.707f, 0.85f, 1.15f, 1.0f, 0.88f, 0.707f, 0.707f}}, 0, 9, "Drop A" },
+
+    // CLASSIC VALVE / TUBE-AMP INSPIRED STARTING POINTS
+    { "TUBE | British Plexi", "Classic British-style mid push, open top and restrained low-end weight.", 18.0f, 28.0f, -0.8f,
+      {{78, 120, 330, 850, 2800, 7200, 12500}},
+      {{0, 1.0f, -0.8f, 1.6f, 1.7f, 0.3f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 0.95f, 0.8f, 0.707f}}, 0, 6, "E Standard" },
+    { "TUBE | British EL34 Stack", "Thick EL34-inspired body with forward upper mids and softened highs.", 22.0f, 36.0f, -1.0f,
+      {{82, 115, 360, 950, 3200, 6800, 11200}},
+      {{0, 1.2f, -1.0f, 1.4f, 2.2f, -0.2f, 0}},
+      {{0.707f, 0.9f, 1.0f, 1.0f, 0.9f, 0.85f, 0.707f}}, 0, 6, "E Standard" },
+    { "TUBE | American 6L6", "Wide low end, scooped low mids and smooth upper presence.", 14.0f, 22.0f, -0.7f,
+      {{75, 105, 300, 750, 3600, 8500, 14000}},
+      {{0, 1.0f, -1.8f, -0.6f, 2.2f, 0.8f, 0}},
+      {{0.707f, 0.85f, 1.1f, 1.0f, 0.95f, 0.75f, 0.707f}}, 0, 6, "E Standard" },
+    { "TUBE | Tweed Crunch", "Mid-forward vintage crunch with warm low mids and rounded treble.", 24.0f, 42.0f, -1.2f,
+      {{90, 130, 320, 1000, 2600, 6200, 10500}},
+      {{0, 1.5f, 0.4f, 1.4f, 1.4f, -0.5f, 0}},
+      {{0.707f, 0.9f, 1.0f, 1.0f, 0.95f, 0.9f, 0.707f}}, 0, 6, "E Standard" },
+    { "TUBE | EL84 Chime", "Bright EL84-inspired clean/crunch with reduced low-mid congestion.", 9.0f, 16.0f, -0.4f,
+      {{100, 150, 400, 1500, 3800, 9500, 16000}},
+      {{0, -0.8f, -1.5f, 1.2f, 1.8f, 1.8f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.9f, 0.9f, 0.707f, 0.707f}}, 0, 6, "E Standard" },
+
+    // MODERN HIGH-GAIN / CLEAN GUITAR STARTING POINTS
+    { "MODERN | Tight High Gain", "Modern high-gain contour with tight lows, controlled mud and pick attack.", 18.0f, 32.0f, -1.0f,
+      {{82, 100, 280, 900, 4200, 10800, 15500}},
+      {{0, -1.8f, -2.8f, -0.5f, 3.6f, 1.1f, 0}},
+      {{0.707f, 0.85f, 1.15f, 1.0f, 0.85f, 0.707f, 0.707f}}, 0, 6, "E Standard" },
+    { "MODERN | Extended Range Lead", "Lead contour for extended-range guitars with focused sustain and note separation.", 15.0f, 26.0f, -0.8f,
+      {{65, 110, 340, 1400, 3300, 9200, 14500}},
+      {{0, -1.4f, -1.6f, 2.0f, 2.6f, 0.8f, 0}},
+      {{0.707f, 0.85f, 1.0f, 0.9f, 0.9f, 0.707f, 0.707f}}, 0, 7, "B Standard" },
+    { "MODERN | Drop-Tuned Chug", "Gate-friendly low-end shaping and clear attack for drop-tuned rhythm parts.", 22.0f, 38.0f, -1.2f,
+      {{38, 82, 240, 880, 4300, 11200, 15000}},
+      {{0, -2.0f, -2.8f, -0.4f, 3.5f, 1.0f, 0}},
+      {{0.707f, 0.85f, 1.15f, 1.0f, 0.85f, 0.707f, 0.707f}}, 0, 8, "Drop E" },
+    { "MODERN | Modern Clean", "Clean extended-range-friendly tone with controlled lows and clear upper detail.", 5.0f, 10.0f, -0.3f,
+      {{80, 120, 320, 1800, 4200, 11500, 17500}},
+      {{0, -0.8f, -1.2f, 0.8f, 1.2f, 1.8f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.95f, 0.95f, 0.707f, 0.707f}}, 0, 6, "E Standard" },
+
+    // BASS GUITAR / EXTENDED-RANGE BASS STARTING POINTS
+    { "BASS | 5-String B Standard", "Five-string bass with a firm low B and articulate upper mids.", 12.0f, 22.0f, -0.7f,
+      {{32, 65, 220, 650, 1700, 4800, 9500}},
+      {{0, 1.6f, -1.8f, 0.8f, 2.2f, 0.5f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}}, 1, 5, "B Standard" },
+    { "BASS | 5-String Drop A", "Five-string Drop A bass with controlled sub weight and note definition.", 15.0f, 27.0f, -0.9f,
+      {{28, 58, 210, 620, 1600, 4500, 9000}},
+      {{0, 1.4f, -2.0f, 0.8f, 2.4f, 0.5f, 0}},
+      {{0.707f, 0.9f, 1.05f, 0.95f, 0.9f, 0.707f, 0.707f}}, 1, 5, "Drop A" },
+    { "BASS | 6-String F# Standard", "Six-string F# bass with a broad low foundation and clear upper register.", 15.0f, 26.0f, -1.0f,
+      {{24, 55, 190, 580, 1500, 4200, 9200}},
+      {{0, 1.6f, -1.8f, 0.6f, 2.2f, 0.8f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}}, 1, 6, "F# Standard" },
+    { "BASS | 6-String Low E", "Six-string low-E setup with extra depth while maintaining upper-string definition.", 18.0f, 30.0f, -1.1f,
+      {{22, 52, 180, 550, 1450, 4200, 9000}},
+      {{0, 1.5f, -1.8f, 0.6f, 2.0f, 0.8f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}}, 1, 6, "Low E" },
+    { "BASS | Tube Grind", "Warm tube-style bass drive with body, harmonic edge and controlled top end.", 24.0f, 42.0f, -1.3f,
+      {{32, 70, 260, 780, 1900, 5200, 9800}},
+      {{0, 2.0f, -1.8f, 1.0f, 2.5f, 0.5f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}}, 1, 5, "B Standard" },
+
     // MIX AND SOURCE SUPPORT
     { "MIX | Metal Bus Tight", "Subtle mix-bus contour for a dense metal arrangement.", 4.0f, 9.0f, -0.8f,
       {{28, 70, 250, 1000, 4000, 12000, 18500}},
@@ -139,6 +243,84 @@ const std::array<FactoryPreset, 28> factoryPresets {{
       {{0, -1.0f, -1.5f, 1.0f, 2.0f, 1.0f, 0}},
       {{0.707f, 0.8f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} }
 }};
+
+struct TuningEntry
+{
+    int instrument; // 0 = electric guitar, 1 = bass guitar
+    int strings;
+    const char* name;
+    const char* notes;
+    const char* lowestNote;
+    int lowestMidi;
+};
+
+const std::array<TuningEntry, 31> tuningEntries {{
+    // Guitar 6-string
+    {0, 6, "E Standard", "E2 A2 D3 G3 B3 E4", "E2", 40},
+    {0, 6, "Drop D", "D2 A2 D3 G3 B3 E4", "D2", 38},
+    {0, 6, "D Standard", "D2 G2 C3 F3 A3 D4", "D2", 38},
+    {0, 6, "Drop C", "C2 G2 C3 F3 A3 D4", "C2", 36},
+    {0, 6, "C Standard", "C2 F2 Bb2 Eb3 G3 C4", "C2", 36},
+    {0, 6, "B Standard", "B1 E2 A2 D3 F#3 B3", "B1", 35},
+    // Guitar 7-string
+    {0, 7, "B Standard", "B1 E2 A2 D3 G3 B3 E4", "B1", 35},
+    {0, 7, "Drop A", "A1 E2 A2 D3 G3 B3 E4", "A1", 33},
+    {0, 7, "A Standard", "A1 D2 G2 C3 F3 A3 D4", "A1", 33},
+    {0, 7, "Drop G", "G1 D2 G2 C3 F3 A3 D4", "G1", 31},
+    // Guitar 8-string
+    {0, 8, "F# Standard", "F#1 B1 E2 A2 D3 G3 B3 E4", "F#1", 30},
+    {0, 8, "Drop E", "E1 B1 E2 A2 D3 G3 B3 E4", "E1", 28},
+    {0, 8, "Drop D", "D1 A1 D2 G2 C3 F3 A3 D4", "D1", 26},
+    // Guitar 9-string
+    {0, 9, "C# Standard", "C#1 F#1 B1 E2 A2 D3 G3 B3 E4", "C#1", 25},
+    {0, 9, "Drop B", "B0 F#1 B1 E2 A2 D3 G3 B3 E4", "B0", 23},
+    {0, 9, "Drop A", "A0 E1 A1 D2 G2 B2 E3 A3 D4", "A0", 21},
+
+    // Bass 4-string
+    {1, 4, "E Standard", "E1 A1 D2 G2", "E1", 28},
+    {1, 4, "Drop D", "D1 A1 D2 G2", "D1", 26},
+    {1, 4, "D Standard", "D1 G1 C2 F2", "D1", 26},
+    {1, 4, "C Standard", "C1 F1 Bb1 Eb2", "C1", 24},
+    // Bass 5-string
+    {1, 5, "B Standard", "B0 E1 A1 D2 G2", "B0", 23},
+    {1, 5, "Drop A", "A0 E1 A1 D2 G2", "A0", 21},
+    {1, 5, "E A D G C", "E1 A1 D2 G2 C3", "E1", 28},
+    // Bass 6-string
+    {1, 6, "B Standard", "B0 E1 A1 D2 G2 C3", "B0", 23},
+    {1, 6, "F# Standard", "F#0 B0 E1 A1 D2 G2", "F#0", 18},
+    {1, 6, "Low E", "E0 A0 D1 G1 C2 F2", "E0", 16},
+    // Bass 7-string
+    {1, 7, "F# Standard", "F#0 B0 E1 A1 D2 G2 C3", "F#0", 18},
+    {1, 7, "C# Standard", "C#0 F#0 B0 E1 A1 D2 G2", "C#0", 13},
+    // Bass 8-string
+    {1, 8, "C# Standard", "C#0 F#0 B0 E1 A1 D2 G2 C3", "C#0", 13},
+    // Bass 9-string (custom extended-range example)
+    {1, 9, "B Extended", "B0 F#1 B1 E2 A2 D3 G3 C4 F4", "B0", 23}
+}};
+
+juce::StringArray getAllTuningParameterChoices()
+{
+    juce::StringArray choices;
+    for (const auto& tuning : tuningEntries)
+    {
+        const auto instrumentName = tuning.instrument == 0 ? "Guitar" : "Bass";
+        choices.add(juce::String(instrumentName) + " " + juce::String(tuning.strings)
+                    + "-string | " + tuning.name);
+    }
+    return choices;
+}
+
+int findTuningIndex(int instrument, int stringCount, const juce::String& name)
+{
+    for (size_t i = 0; i < tuningEntries.size(); ++i)
+        if (tuningEntries[i].instrument == instrument
+            && tuningEntries[i].strings == stringCount
+            && name == tuningEntries[i].name)
+            return static_cast<int>(i);
+    return -1;
+}
+
+
 }
 
 AnalogEQAudioProcessor::AnalogEQAudioProcessor()
@@ -162,6 +344,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout AnalogEQAudioProcessor::crea
     params.push_back(std::make_unique<AudioParameterFloat>("DRIVE", "Drive", NormalisableRange<float>(0.0f, 100.0f, 0.1f), 8.0f));
     params.push_back(std::make_unique<AudioParameterFloat>("SATURATION", "Saturation", NormalisableRange<float>(0.0f, 100.0f, 0.1f), 12.0f));
     params.push_back(std::make_unique<AudioParameterFloat>("OUTPUT", "Output", NormalisableRange<float>(-18.0f, 18.0f, 0.1f), 0.0f));
+    params.push_back(std::make_unique<AudioParameterChoice>("INSTRUMENT", "Instrument",
+        StringArray { "Electric Guitar", "Bass Guitar" }, 0));
+    params.push_back(std::make_unique<AudioParameterChoice>("STRINGCOUNT", "String Count",
+        StringArray { "4", "5", "6", "7", "8", "9" }, 2));
+    params.push_back(std::make_unique<AudioParameterChoice>("TUNING", "Tuning",
+        getAllTuningParameterChoices(), 0));
 
     struct Defaults { float freq, gain, q; };
     const Defaults defaults[] {
@@ -214,6 +402,47 @@ juce::String AnalogEQAudioProcessor::getFactoryPresetDescription(int presetIndex
     return factoryPresets[(size_t)presetIndex].description;
 }
 
+juce::StringArray AnalogEQAudioProcessor::getTuningOptions(int instrument, int stringCount)
+{
+    juce::StringArray options;
+    for (const auto& tuning : tuningEntries)
+        if (tuning.instrument == instrument && tuning.strings == stringCount)
+            options.add(juce::String(tuning.name) + "  (" + tuning.notes + ")");
+    return options;
+}
+
+int AnalogEQAudioProcessor::getTuningIndexForOption(int instrument, int stringCount, int optionIndex)
+{
+    int currentOption = 0;
+    for (size_t i = 0; i < tuningEntries.size(); ++i)
+    {
+        const auto& tuning = tuningEntries[i];
+        if (tuning.instrument == instrument && tuning.strings == stringCount)
+        {
+            if (currentOption == optionIndex)
+                return static_cast<int>(i);
+            ++currentOption;
+        }
+    }
+    return -1;
+}
+
+int AnalogEQAudioProcessor::getTuningIndexByName(int instrument, int stringCount, const juce::String& name)
+{
+    return findTuningIndex(instrument, stringCount, name);
+}
+
+juce::String AnalogEQAudioProcessor::getTuningSummary(int tuningIndex)
+{
+    if (!juce::isPositiveAndBelow(tuningIndex, (int)tuningEntries.size()))
+        return "Select an available tuning.";
+
+    const auto& tuning = tuningEntries[(size_t)tuningIndex];
+    const auto frequency = 440.0 * std::pow(2.0, (tuning.lowestMidi - 69) / 12.0);
+    return juce::String("NOTES: ") + tuning.notes + "   |   LOWEST STRING: "
+        + tuning.lowestNote + "  (" + juce::String(frequency, 2) + " Hz)";
+}
+
 void AnalogEQAudioProcessor::loadFactoryPreset(int presetIndex)
 {
     if (!juce::isPositiveAndBelow(presetIndex, (int)factoryPresets.size()))
@@ -224,6 +453,16 @@ void AnalogEQAudioProcessor::loadFactoryPreset(int presetIndex)
     setParameterValue("DRIVE", preset.drive);
     setParameterValue("SATURATION", preset.saturation);
     setParameterValue("OUTPUT", preset.output);
+
+    if (preset.instrument >= 0 && preset.stringCount >= 4 && preset.stringCount <= 9)
+    {
+        setParameterValue("INSTRUMENT", static_cast<float>(preset.instrument));
+        setParameterValue("STRINGCOUNT", static_cast<float>(preset.stringCount - 4));
+        const auto tuningIndex = findTuningIndex(preset.instrument, preset.stringCount,
+                                                   preset.tuningName != nullptr ? preset.tuningName : "");
+        if (tuningIndex >= 0)
+            setParameterValue("TUNING", static_cast<float>(tuningIndex));
+    }
 
     for (int i = 0; i < bandIDs.size(); ++i)
     {
