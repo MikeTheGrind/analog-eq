@@ -87,8 +87,8 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
 {
     g.fillAll(background);
     auto bounds = getLocalBounds().toFloat().reduced(8.0f);
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff1a2529), background,
-                                            0.0f, 0.0f, 0.0f, (float)getHeight(), false));
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff1a2529), 0.0f, 0.0f,
+                                            background, 0.0f, (float)getHeight(), false));
     g.fillRoundedRectangle(bounds, 16.0f);
     g.setColour(juce::Colour(0xff465052));
     g.drawRoundedRectangle(bounds, 16.0f, 1.0f);
