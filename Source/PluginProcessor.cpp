@@ -5,6 +5,38 @@ namespace
 {
 const juce::StringArray bandIDs { "HPF", "LOW", "LOWMID", "MID", "HIGHMID", "HIGH", "LPF" };
 constexpr int fftHopSize = AnalogEQAudioProcessor::fftSize / 2;
+
+struct FactoryPreset
+{
+    const char* name;
+    float drive, saturation, output;
+    std::array<float, 7> frequency;
+    std::array<float, 7> gain;
+    std::array<float, 7> q;
+};
+
+const std::array<FactoryPreset, 5> factoryPresets {{
+    { "Init / Flat", 0.0f, 0.0f, 0.0f,
+      {{35, 100, 350, 1800, 5000, 12000, 19000}},
+      {{0, 0, 0, 0, 0, 0, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 1.0f, 0.707f, 0.707f}} },
+    { "Warm Vocal", 12.0f, 24.0f, -0.5f,
+      {{75, 120, 280, 3000, 6500, 14000, 19000}},
+      {{0, 1.2f, -1.5f, 2.2f, -0.8f, 1.8f, 0}},
+      {{0.707f, 0.8f, 1.1f, 0.85f, 1.1f, 0.707f, 0.707f}} },
+    { "Air & Clarity", 4.0f, 8.0f, -0.2f,
+      {{65, 110, 350, 2400, 5200, 12500, 19500}},
+      {{0, -0.5f, -1.0f, 1.0f, 0.8f, 2.8f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.9f, 1.0f, 0.707f, 0.707f}} },
+    { "Punchy Mix", 22.0f, 38.0f, -1.0f,
+      {{32, 90, 250, 1200, 4500, 11500, 19500}},
+      {{0, 2.5f, -2.0f, 1.5f, 1.0f, 1.0f, 0}},
+      {{0.707f, 0.8f, 1.1f, 0.9f, 1.0f, 0.707f, 0.707f}} },
+    { "Gentle Master", 5.0f, 10.0f, -0.3f,
+      {{30, 75, 300, 2000, 6000, 12000, 19500}},
+      {{0, 0.7f, -0.7f, 0.5f, -0.5f, 1.0f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.9f, 1.0f, 0.707f, 0.707f}} }
+}};
 }
 
 AnalogEQAudioProcessor::AnalogEQAudioProcessor()
@@ -59,6 +91,80 @@ float AnalogEQAudioProcessor::value(const juce::String& id) const
     return 0.0f;
 }
 
+void AnalogEQAudioProcessor::setParameterValue(const juce::String& id, float newValue)
+{
+    if (auto* parameter = parameters.getParameter(id))
+        parameter->setValueNotifyingHost(parameter->convertTo0to1(newValue));
+}
+
+juce::StringArray AnalogEQAudioProcessor::getFactoryPresetNames()
+{
+    juce::StringArray names;
+    for (const auto& preset : factoryPresets)
+        names.add(preset.name);
+    return names;
+}
+
+void AnalogEQAudioProcessor::loadFactoryPreset(int presetIndex)
+{
+    if (!juce::isPositiveAndBelow(presetIndex, (int)factoryPresets.size()))
+        return;
+
+    const auto& preset = factoryPresets[(size_t)presetIndex];
+    setParameterValue("ANALOG", 1.0f);
+    setParameterValue("DRIVE", preset.drive);
+    setParameterValue("SATURATION", preset.saturation);
+    setParameterValue("OUTPUT", preset.output);
+
+    for (int i = 0; i < bandIDs.size(); ++i)
+    {
+        const auto id = bandIDs[i];
+        setParameterValue(id + "ON", 1.0f);
+        setParameterValue(id + "FREQ", preset.frequency[(size_t)i]);
+        setParameterValue(id + "GAIN", preset.gain[(size_t)i]);
+        setParameterValue(id + "Q", preset.q[(size_t)i]);
+    }
+}
+
+juce::File AnalogEQAudioProcessor::getUserPresetDirectory() const
+{
+    auto directory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+        .getChildFile("MikeTheGrind Audio")
+        .getChildFile("Analog EQ")
+        .getChildFile("Presets");
+    directory.createDirectory();
+    return directory;
+}
+
+bool AnalogEQAudioProcessor::saveUserPreset(const juce::File& destination) const
+{
+    auto target = destination.withFileExtension("xml");
+    if (!target.getParentDirectory().exists())
+        target.getParentDirectory().createDirectory();
+
+    auto state = parameters.copyState();
+    std::unique_ptr<juce::XmlElement> xml(state.createXml());
+    if (xml == nullptr)
+        return false;
+
+    xml->setAttribute("plugin", "MIKETHEGRIND AUDIO - ANALOG EQ");
+    return xml->writeTo(target);
+}
+
+bool AnalogEQAudioProcessor::loadUserPreset(const juce::File& source)
+{
+    auto xml = juce::XmlDocument::parse(source);
+    if (xml == nullptr || !xml->hasTagName(parameters.state.getType()))
+        return false;
+
+    auto restoredState = juce::ValueTree::fromXml(*xml);
+    if (!restoredState.isValid())
+        return false;
+
+    parameters.replaceState(restoredState);
+    return true;
+}
+
 bool AnalogEQAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 {
     const auto input = layouts.getMainInputChannelSet();
@@ -75,6 +181,20 @@ void AnalogEQAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
 
     for (auto& filter : filters)
         filter.prepare(spec);
+
+    saturatorOversampling.initProcessing(static_cast<size_t>(samplesPerBlock));
+    saturatorOversampling.reset();
+    setLatencySamples(juce::roundToInt(saturatorOversampling.getLatencyInSamples()));
+
+    const auto oversampledRate = sampleRate * (double)saturatorOversampling.getOversamplingFactor();
+    driveSmoother.reset(oversampledRate, 0.025);
+    saturationSmoother.reset(oversampledRate, 0.025);
+    outputGainSmoother.reset(oversampledRate, 0.020);
+    analogBlendSmoother.reset(oversampledRate, 0.020);
+    driveSmoother.setCurrentAndTargetValue(value("DRIVE"));
+    saturationSmoother.setCurrentAndTargetValue(value("SATURATION"));
+    outputGainSmoother.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(value("OUTPUT")));
+    analogBlendSmoother.setCurrentAndTargetValue(value("ANALOG") >= 0.5f ? 1.0f : 0.0f);
 
     analyzerInputBuffer.setSize(1, samplesPerBlock, false, true, true);
     analyzerPostEQBuffer.setSize(1, samplesPerBlock, false, true, true);
@@ -275,25 +395,57 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
         }
     }
 
-    const float outputGain = juce::Decibels::decibelsToGain(value("OUTPUT"));
-    const float drive = value("DRIVE") * 0.01f;
-    const float saturation = value("SATURATION") * 0.01f;
-    const bool analog = value("ANALOG") >= 0.5f;
+    // The analog stage is processed at 2x sample rate to reduce nonlinear aliasing.
+    driveSmoother.setTargetValue(value("DRIVE"));
+    saturationSmoother.setTargetValue(value("SATURATION"));
+    outputGainSmoother.setTargetValue(juce::Decibels::decibelsToGain(value("OUTPUT")));
+    analogBlendSmoother.setTargetValue(value("ANALOG") >= 0.5f ? 1.0f : 0.0f);
 
-    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+    juce::dsp::AudioBlock<const float> inputBlock(buffer);
+    auto oversampledBlock = saturatorOversampling.processSamplesUp(inputBlock);
+
+    for (size_t channel = 0; channel < oversampledBlock.getNumChannels(); ++channel)
     {
-        auto* samples = buffer.getWritePointer(channel);
-        for (int sample = 0; sample < numSamples; ++sample)
+        auto* samples = oversampledBlock.getChannelPointer(channel);
+        for (size_t sample = 0; sample < oversampledBlock.getNumSamples(); ++sample)
         {
-            float x = samples[sample] * outputGain;
-            if (analog)
+            const float dry = samples[sample];
+            const float drivePercent = driveSmoother.getNextValue();
+            const float saturation = juce::jlimit(0.0f, 1.0f, saturationSmoother.getNextValue() * 0.01f);
+            const float analogBlend = analogBlendSmoother.getNextValue();
+            const float outputGain = outputGainSmoother.getNextValue();
+
+            const float driveDb = drivePercent * 0.18f; // 0..18 dB of preamp drive.
+            const float driveGain = juce::Decibels::decibelsToGain(driveDb);
+            float wet = dry * driveGain;
+
+            if (saturation > 0.0001f)
             {
-                const float amount = 1.0f + drive * 2.0f + saturation;
-                x = std::tanh(x * amount) / std::tanh(amount);
+                // A normalized soft-knee curve keeps low-level gain stable while increasing
+                // harmonic density as Saturation rises. A small bias adds controllable even harmonics.
+                const float curve = 1.0f + saturation * 5.0f;
+                const float symmetric = std::tanh(wet * curve) / curve;
+                const float bias = saturation * 0.10f;
+                const float biasTanh = std::tanh(bias * curve);
+                const float slope = juce::jmax(0.001f, curve * (1.0f - biasTanh * biasTanh));
+                const float asymmetric = (std::tanh((wet + bias) * curve) - biasTanh) / slope;
+                const float asymmetryMix = saturation * 0.25f;
+                const float shaped = symmetric * (1.0f - asymmetryMix) + asymmetric * asymmetryMix;
+                wet += (shaped - wet) * saturation;
             }
-            samples[sample] = x;
+
+            // Partial automatic makeup compensates some of the preamp gain without removing
+            // the natural increase in density and loudness.
+            const float makeup = juce::Decibels::decibelsToGain(-driveDb * 0.35f);
+            wet *= makeup;
+
+            const float analogOutput = dry + (wet - dry) * analogBlend;
+            samples[sample] = analogOutput * outputGain;
         }
     }
+
+    juce::dsp::AudioBlock<float> outputBlock(buffer);
+    saturatorOversampling.processSamplesDown(outputBlock);
 
     if (canAnalyze)
         pushAnalyzerSamples(analyzerPostEQBuffer, numSamples);
