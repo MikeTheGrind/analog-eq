@@ -1,13 +1,21 @@
 # MIKETHEGRIND AUDIO — ANALOG EQ
 
-A cross-platform stereo equalizer plug-in built with JUCE and C++.
+A cross-platform stereo equalizer plug-in built with JUCE 8 and C++17.
 
 ## Targets
 - Windows: VST3
 - macOS: VST3 and Audio Unit (AU)
 
+## Current features
+- Seven-band EQ with a logarithmic response graph and draggable frequency/gain nodes.
+- Live FFT spectrum display for the input signal and the signal after EQ.
+- Analog Character stage with Drive, Saturation, output level, parameter smoothing, and 2x oversampling for the nonlinear stage.
+- Five factory profiles: Init / Flat, Warm Vocal, Air & Clarity, Punchy Mix, and Gentle Master.
+- User presets can be saved to and loaded from XML files through asynchronous file dialogs.
+- Plug-in parameters and host state are serialized through the JUCE AudioProcessorValueTreeState.
+
 ## Build locally
-Requirements: CMake 3.22+, C++17 toolchain, and JUCE 8.
+Requirements: CMake 3.22+, a C and C++17 toolchain, and JUCE 8.
 
 The automated workflow checks out JUCE into the build workspace. For a local build, clone JUCE into this repository as `JUCE/`, or install JUCE and provide `JUCE_DIR`.
 
@@ -20,4 +28,4 @@ cmake --build build --config Release
 GitHub Actions builds Windows VST3 and macOS VST3/AU. Successful builds are uploaded as downloadable workflow artifacts.
 
 ## Project status
-Initial development scaffold. The current DSP and editor are a foundation, not a release-ready commercial plug-in. Parameter smoothing, analyzer, preset management, UI refinement, validation in target DAWs, and release signing remain future work.
+This is an active development build, not a release-ready commercial plug-in. The current DSP/editor features still require successful cross-platform CI, listening tests in target DAWs, preset round-trip testing, and further real-time audio-thread safety review before release.
