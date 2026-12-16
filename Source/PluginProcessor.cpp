@@ -254,7 +254,7 @@ struct TuningEntry
     int lowestMidi;
 };
 
-const std::array<TuningEntry, 31> tuningEntries {{
+const std::array<TuningEntry, 30> tuningEntries {{
     // Guitar 6-string
     {0, 6, "E Standard", "E2 A2 D3 G3 B3 E4", "E2", 40},
     {0, 6, "Drop D", "D2 A2 D3 G3 B3 E4", "D2", 38},
