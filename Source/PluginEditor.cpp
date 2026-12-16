@@ -121,7 +121,9 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
         if (selectedID > 0)
         {
             processor.loadFactoryPreset(selectedID - 1);
-            presetStatus.setText("FACTORY PRESET: " + presetSelector.getText(), juce::dontSendNotification);
+            presetStatus.setText("FACTORY: " + presetSelector.getText() + "  —  "
+                + AnalogEQAudioProcessor::getFactoryPresetDescription(selectedID - 1),
+                juce::dontSendNotification);
         }
     };
 
