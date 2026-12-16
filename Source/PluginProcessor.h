@@ -57,9 +57,7 @@ private:
     void setParameterValue(const juce::String& parameterID, float newValue);
 
     // 2x oversampling reduces aliasing in the nonlinear analogue stage.
-    juce::dsp::Oversampling<float> saturatorOversampling {
-        2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true
-    };
+    std::unique_ptr<juce::dsp::Oversampling<float>> saturatorOversampling;
     juce::SmoothedValue<float> driveSmoother;
     juce::SmoothedValue<float> saturationSmoother;
     juce::SmoothedValue<float> outputGainSmoother;
