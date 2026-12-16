@@ -568,10 +568,24 @@ void AnalogEQAudioProcessorEditor::mouseUp(const juce::MouseEvent&)
 void AnalogEQAudioProcessorEditor::refreshTuningSelector()
 {
     const int instrument = juce::roundToInt(parameterValue("INSTRUMENT"));
-    const int stringChoice = juce::roundToInt(parameterValue("STRINGCOUNT"));
-    const int stringCount = stringChoice + 4;
+    int stringChoice = juce::roundToInt(parameterValue("STRINGCOUNT"));
 
+    // Electric guitar tuning presets start at six strings; bass profiles cover 4–9.
+    const int minimumStringChoice = (instrument == 0 ? 2 : 0);
+    if (stringChoice < minimumStringChoice || stringChoice > 5)
+    {
+        stringChoice = minimumStringChoice;
+        setParameterFromGesture(processor.parameters.getParameter("STRINGCOUNT"),
+                                static_cast<float>(stringChoice));
+    }
+
+    const int stringCount = stringChoice + 4;
     instrumentSelector.setSelectedId(instrument + 1, juce::dontSendNotification);
+
+    stringCountSelector.clear(juce::dontSendNotification);
+    const int firstStringCount = instrument == 0 ? 6 : 4;
+    for (int count = firstStringCount; count <= 9; ++count)
+        stringCountSelector.addItem(juce::String(count) + " strings", count - 3);
     stringCountSelector.setSelectedId(stringChoice + 1, juce::dontSendNotification);
 
     tuningSelector.clear(juce::dontSendNotification);
@@ -592,7 +606,7 @@ void AnalogEQAudioProcessorEditor::refreshTuningSelector()
 
     int selectedTuning = juce::roundToInt(parameterValue("TUNING"));
     const bool currentTuningIsValid = selectedTuning >= 0
-        && selectedTuning < 31
+        && selectedTuning < 30
         && tuningSelector.indexOfItemId(selectedTuning + 1) >= 0;
 
     if (!currentTuningIsValid && firstGlobalTuning >= 0)
