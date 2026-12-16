@@ -48,13 +48,14 @@ private:
     juce::dsp::ProcessSpec spec {};
     void updateFilters();
     float value(const juce::String& parameterID) const;
-    void pushAnalyzerSamples(const juce::AudioBuffer<float>& output, int numSamples);
+    void pushAnalyzerSamples(const juce::AudioBuffer<float>& postEQMono, int numSamples);
 
     juce::dsp::FFT fft { fftOrder };
     juce::dsp::WindowingFunction<float> fftWindow {
         fftSize, juce::dsp::WindowingFunction<float>::hann, false
     };
     juce::AudioBuffer<float> analyzerInputBuffer;
+    juce::AudioBuffer<float> analyzerPostEQBuffer;
     std::array<float, fftSize> inputFifo {};
     std::array<float, fftSize> outputFifo {};
     std::array<float, fftSize * 2> fftInputData {};
