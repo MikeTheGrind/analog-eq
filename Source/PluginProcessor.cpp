@@ -77,6 +77,7 @@ void AnalogEQAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
         filter.prepare(spec);
 
     analyzerInputBuffer.setSize(1, samplesPerBlock, false, true, true);
+    analyzerPostEQBuffer.setSize(1, samplesPerBlock, false, true, true);
     inputFifo.fill(0.0f);
     outputFifo.fill(0.0f);
     analyzerWritePosition = 0;
@@ -181,19 +182,13 @@ float AnalogEQAudioProcessor::getSpectrumMagnitude(bool postEQ, int bin) const n
         .load(std::memory_order_relaxed);
 }
 
-void AnalogEQAudioProcessor::pushAnalyzerSamples(const juce::AudioBuffer<float>& output, int numSamples)
+void AnalogEQAudioProcessor::pushAnalyzerSamples(const juce::AudioBuffer<float>& postEQMono, int numSamples)
 {
-    const int channels = juce::jmax(1, output.getNumChannels());
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
-        float outputMono = 0.0f;
-        for (int channel = 0; channel < output.getNumChannels(); ++channel)
-            outputMono += output.getSample(channel, sample);
-        outputMono /= static_cast<float>(channels);
-
         inputFifo[(size_t)analyzerWritePosition] = analyzerInputBuffer.getSample(0, sample);
-        outputFifo[(size_t)analyzerWritePosition] = outputMono;
+        outputFifo[(size_t)analyzerWritePosition] = postEQMono.getSample(0, sample);
         analyzerWritePosition = (analyzerWritePosition + 1) % fftSize;
 
         if (++analyzerSamplesSinceFFT >= fftHopSize)
@@ -267,6 +262,19 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
         }
     }
 
+    // Capture the corrected signal before the analog/output stage so the FFT comparison
+    // isolates the EQ curve itself: INPUT versus POST-EQ.
+    if (canAnalyze)
+    {
+        for (int sample = 0; sample < numSamples; ++sample)
+        {
+            float mono = 0.0f;
+            for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+                mono += buffer.getSample(channel, sample);
+            analyzerPostEQBuffer.setSample(0, sample, mono / static_cast<float>(juce::jmax(1, buffer.getNumChannels())));
+        }
+    }
+
     const float outputGain = juce::Decibels::decibelsToGain(value("OUTPUT"));
     const float drive = value("DRIVE") * 0.01f;
     const float saturation = value("SATURATION") * 0.01f;
@@ -288,7 +296,7 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     }
 
     if (canAnalyze)
-        pushAnalyzerSamples(buffer, numSamples);
+        pushAnalyzerSamples(analyzerPostEQBuffer, numSamples);
 }
 
 void AnalogEQAudioProcessor::getStateInformation(juce::MemoryBlock& destination)
