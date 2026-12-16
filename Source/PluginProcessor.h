@@ -35,6 +35,7 @@ public:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
     static juce::StringArray getFactoryPresetNames();
+    static juce::String getFactoryPresetDescription(int presetIndex);
     void loadFactoryPreset(int presetIndex);
     bool saveUserPreset(const juce::File& destination);
     bool loadUserPreset(const juce::File& source);
