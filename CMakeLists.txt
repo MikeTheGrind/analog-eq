@@ -17,7 +17,7 @@ juce_add_plugin(AnalogEQ
     COMPANY_NAME "MikeTheGrind Audio"
     BUNDLE_ID "audio.mikethegrind.analogeq"
     PLUGIN_MANUFACTURER_CODE MtGr
-    PLUGIN_CODE AnEQ
+    PLUGIN_CODE Aneq
     PRODUCT_NAME "Analog EQ"
     DESCRIPTION "MikeTheGrind Audio Analog EQ"
     FORMATS VST3 AU Standalone
