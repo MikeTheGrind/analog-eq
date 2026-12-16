@@ -1,0 +1,37 @@
+# CMake build output
+/build/
+/cmake-build-*/
+/out/
+/cmake-out-*/
+
+# JUCE generated files
+/JuceLibraryCode/
+/JUCE/
+
+# IDE files
+.vs/
+.idea/
+.vscode/
+*.xcodeproj/
+*.xcworkspace/
+*.suo
+*.user
+
+# Build products
+*.vst3/
+*.component/
+*.app/
+*.dSYM/
+*.pdb
+*.obj
+*.o
+*.a
+*.lib
+*.dll
+*.so
+*.dylib
+*.exe
+
+# OS noise
+.DS_Store
+Thumbs.db
