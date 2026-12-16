@@ -36,6 +36,10 @@ public:
 
     static juce::StringArray getFactoryPresetNames();
     static juce::String getFactoryPresetDescription(int presetIndex);
+    static juce::StringArray getTuningOptions(int instrument, int stringCount);
+    static int getTuningIndexForOption(int instrument, int stringCount, int optionIndex);
+    static int getTuningIndexByName(int instrument, int stringCount, const juce::String& name);
+    static juce::String getTuningSummary(int tuningIndex);
     void loadFactoryPreset(int presetIndex);
     bool saveUserPreset(const juce::File& destination);
     bool loadUserPreset(const juce::File& source);
