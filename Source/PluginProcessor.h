@@ -34,6 +34,12 @@ public:
     juce::AudioProcessorValueTreeState parameters;
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
+    static juce::StringArray getFactoryPresetNames();
+    void loadFactoryPreset(int presetIndex);
+    bool saveUserPreset(const juce::File& destination) const;
+    bool loadUserPreset(const juce::File& source);
+    juce::File getUserPresetDirectory() const;
+
     // Frequency response is calculated from the same JUCE filter designs used by the DSP chain.
     void calculateEQResponse(const double* frequenciesHz, double* responseDb, size_t numPoints) const;
     float getSpectrumMagnitude(bool postEQ, int bin) const noexcept;
@@ -48,6 +54,16 @@ private:
     juce::dsp::ProcessSpec spec {};
     void updateFilters();
     float value(const juce::String& parameterID) const;
+    void setParameterValue(const juce::String& parameterID, float newValue);
+
+    // 2x oversampling reduces aliasing in the nonlinear analogue stage.
+    juce::dsp::Oversampling<float> saturatorOversampling {
+        2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true
+    };
+    juce::SmoothedValue<float> driveSmoother;
+    juce::SmoothedValue<float> saturationSmoother;
+    juce::SmoothedValue<float> outputGainSmoother;
+    juce::SmoothedValue<float> analogBlendSmoother;
     void pushAnalyzerSamples(const juce::AudioBuffer<float>& postEQMono, int numSamples);
 
     juce::dsp::FFT fft { fftOrder };
