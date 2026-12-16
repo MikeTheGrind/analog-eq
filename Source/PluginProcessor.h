@@ -4,6 +4,10 @@
 class AnalogEQAudioProcessor final : public juce::AudioProcessor
 {
 public:
+    static constexpr int fftOrder = 11;
+    static constexpr int fftSize = 1 << fftOrder;
+    static constexpr int fftBins = fftSize / 2;
+
     AnalogEQAudioProcessor();
     ~AnalogEQAudioProcessor() override = default;
 
@@ -30,6 +34,11 @@ public:
     juce::AudioProcessorValueTreeState parameters;
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
+    // Frequency response is calculated from the same JUCE filter designs used by the DSP chain.
+    void calculateEQResponse(const double* frequenciesHz, double* responseDb, size_t numPoints) const;
+    float getSpectrumMagnitude(bool postEQ, int bin) const noexcept;
+    double getAnalysisSampleRate() const noexcept { return getSampleRate(); }
+
 private:
     using Filter = juce::dsp::IIR::Filter<float>;
     using Coefficients = juce::dsp::IIR::Coefficients<float>;
@@ -39,6 +48,21 @@ private:
     juce::dsp::ProcessSpec spec {};
     void updateFilters();
     float value(const juce::String& parameterID) const;
+    void pushAnalyzerSamples(const juce::AudioBuffer<float>& output, int numSamples);
+
+    juce::dsp::FFT fft { fftOrder };
+    juce::dsp::WindowingFunction<float> fftWindow {
+        fftSize, juce::dsp::WindowingFunction<float>::hann, false
+    };
+    juce::AudioBuffer<float> analyzerInputBuffer;
+    std::array<float, fftSize> inputFifo {};
+    std::array<float, fftSize> outputFifo {};
+    std::array<float, fftSize * 2> fftInputData {};
+    std::array<float, fftSize * 2> fftOutputData {};
+    std::array<std::atomic<float>, fftBins> inputSpectrum {};
+    std::array<std::atomic<float>, fftBins> outputSpectrum {};
+    int analyzerWritePosition = 0;
+    int analyzerSamplesSinceFFT = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AnalogEQAudioProcessor)
 };
