@@ -17,7 +17,7 @@ constexpr double maxFrequency = 20000.0;
 AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcessor& p)
     : AudioProcessorEditor(&p), processor(p)
 {
-    setSize(1280, 930);
+    setSize(1280, 950);
     setWantsKeyboardFocus(false);
 
     brand.setText("MIKETHEGRIND AUDIO  /  ANALOG SERIES", juce::dontSendNotification);
@@ -34,6 +34,58 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
     graphLegend.setColour(juce::Label::textColourId, muted);
     graphLegend.setFont(juce::Font(11.0f, juce::Font::bold));
     addAndMakeVisible(graphLegend);
+
+    // Instrument, string-count and tuning selectors are serialized APVTS choices.
+    tuningSetupLabel.setText("TUNING & INSTRUMENT SETUP", juce::dontSendNotification);
+    tuningSetupLabel.setColour(juce::Label::textColourId, gold);
+    tuningSetupLabel.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
+    addAndMakeVisible(tuningSetupLabel);
+
+    instrumentSelector.addItem("Electric Guitar", 1);
+    instrumentSelector.addItem("Bass Guitar", 2);
+    instrumentSelector.setTooltip("Choose the instrument family.");
+    stringCountSelector.addItem("4 strings", 1);
+    stringCountSelector.addItem("5 strings", 2);
+    stringCountSelector.addItem("6 strings", 3);
+    stringCountSelector.addItem("7 strings", 4);
+    stringCountSelector.addItem("8 strings", 5);
+    stringCountSelector.addItem("9 strings", 6);
+    stringCountSelector.setTooltip("Choose the number of strings.");
+    tuningSelector.setTooltip("Available tunings depend on the selected instrument and string count.");
+
+    for (auto* combo : { &instrumentSelector, &stringCountSelector, &tuningSelector })
+    {
+        combo->setColour(juce::ComboBox::backgroundColourId, panel);
+        combo->setColour(juce::ComboBox::textColourId, text);
+        combo->setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff465052));
+        addAndMakeVisible(*combo);
+    }
+
+    instrumentSelector.onChange = [this]
+    {
+        if (instrumentSelector.getSelectedId() > 0)
+            setParameterFromGesture(processor.parameters.getParameter("INSTRUMENT"),
+                                    static_cast<float>(instrumentSelector.getSelectedId() - 1));
+    };
+
+    stringCountSelector.onChange = [this]
+    {
+        if (stringCountSelector.getSelectedId() > 0)
+            setParameterFromGesture(processor.parameters.getParameter("STRINGCOUNT"),
+                                    static_cast<float>(stringCountSelector.getSelectedId() - 1));
+    };
+
+    tuningSelector.onChange = [this]
+    {
+        if (tuningSelector.getSelectedId() > 0)
+            setParameterFromGesture(processor.parameters.getParameter("TUNING"),
+                                    static_cast<float>(tuningSelector.getSelectedId() - 1));
+    };
+
+    tuningInfo.setColour(juce::Label::textColourId, muted);
+    tuningInfo.setFont(juce::Font(juce::FontOptions(10.0f)));
+    addAndMakeVisible(tuningInfo);
+    refreshTuningSelector();
 
     footer.setText("ANALOG CHARACTER  /  DIGITAL PRECISION", juce::dontSendNotification);
     footer.setColour(juce::Label::textColourId, gold);
@@ -401,9 +453,14 @@ void AnalogEQAudioProcessorEditor::resized()
 {
     brand.setBounds(36, 18, 600, 24);
     productName.setBounds(36, 47, 420, 52);
-    graphLegend.setBounds(42, 119, 300, 20);
+    tuningSetupLabel.setBounds(500, 101, 715, 15);
+    instrumentSelector.setBounds(500, 118, 155, 27);
+    stringCountSelector.setBounds(663, 118, 105, 27);
+    tuningSelector.setBounds(776, 118, 439, 27);
+    tuningInfo.setBounds(500, 147, 715, 17);
 
-    graphBounds = { 42.0f, 145.0f, (float)getWidth() - 84.0f, 285.0f };
+    graphLegend.setBounds(42, 158, 300, 20);
+    graphBounds = { 42.0f, 180.0f, (float)getWidth() - 84.0f, 250.0f };
 
     const int left = 28;
     const int gap = 8;
@@ -443,7 +500,7 @@ void AnalogEQAudioProcessorEditor::resized()
     loadPresetButton.setBounds(950, 780, 120, 34);
     savePresetButton.setBounds(1080, 780, 155, 34);
     presetStatus.setBounds(680, 824, 560, 34);
-    footer.setBounds(380, 895, 520, 22);
+    footer.setBounds(380, 915, 520, 22);
 }
 
 void AnalogEQAudioProcessorEditor::mouseDown(const juce::MouseEvent& event)
@@ -508,7 +565,65 @@ void AnalogEQAudioProcessorEditor::mouseUp(const juce::MouseEvent&)
     draggedGain = nullptr;
 }
 
+void AnalogEQAudioProcessorEditor::refreshTuningSelector()
+{
+    const int instrument = juce::roundToInt(parameterValue("INSTRUMENT"));
+    const int stringChoice = juce::roundToInt(parameterValue("STRINGCOUNT"));
+    const int stringCount = stringChoice + 4;
+
+    instrumentSelector.setSelectedId(instrument + 1, juce::dontSendNotification);
+    stringCountSelector.setSelectedId(stringChoice + 1, juce::dontSendNotification);
+
+    tuningSelector.clear(juce::dontSendNotification);
+    const auto tunings = AnalogEQAudioProcessor::getTuningOptions(instrument, stringCount);
+    int firstGlobalTuning = -1;
+
+    for (int option = 0; option < tunings.size(); ++option)
+    {
+        const auto globalIndex = AnalogEQAudioProcessor::getTuningIndexForOption(
+            instrument, stringCount, option);
+        if (globalIndex >= 0)
+        {
+            if (firstGlobalTuning < 0)
+                firstGlobalTuning = globalIndex;
+            tuningSelector.addItem(tunings[option], globalIndex + 1);
+        }
+    }
+
+    int selectedTuning = juce::roundToInt(parameterValue("TUNING"));
+    const bool currentTuningIsValid = selectedTuning >= 0
+        && selectedTuning < 31
+        && tuningSelector.indexOfItemId(selectedTuning + 1) >= 0;
+
+    if (!currentTuningIsValid && firstGlobalTuning >= 0)
+    {
+        selectedTuning = firstGlobalTuning;
+        setParameterFromGesture(processor.parameters.getParameter("TUNING"),
+                                static_cast<float>(selectedTuning));
+    }
+
+    if (selectedTuning >= 0 && tuningSelector.indexOfItemId(selectedTuning + 1) >= 0)
+        tuningSelector.setSelectedId(selectedTuning + 1, juce::dontSendNotification);
+    else
+        tuningSelector.setSelectedId(0, juce::dontSendNotification);
+
+    tuningInfo.setText(AnalogEQAudioProcessor::getTuningSummary(selectedTuning),
+                       juce::dontSendNotification);
+
+    lastInstrument = instrument;
+    lastStringChoice = stringChoice;
+    lastTuningChoice = selectedTuning;
+}
+
 void AnalogEQAudioProcessorEditor::timerCallback()
 {
+    const int instrument = juce::roundToInt(parameterValue("INSTRUMENT"));
+    const int stringChoice = juce::roundToInt(parameterValue("STRINGCOUNT"));
+    const int tuningChoice = juce::roundToInt(parameterValue("TUNING"));
+
+    if (instrument != lastInstrument || stringChoice != lastStringChoice
+        || tuningChoice != lastTuningChoice)
+        refreshTuningSelector();
+
     repaint();
 }
