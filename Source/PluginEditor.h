@@ -31,7 +31,15 @@ private:
     juce::Label brand, productName, footer, graphLegend;
     juce::ComboBox presetSelector;
     juce::ToggleButton analogToggle;
+    juce::Slider driveSlider, saturationSlider, outputSlider;
+    juce::Label driveLabel, saturationLabel, outputLabel, presetLabel, presetStatus;
+    juce::TextButton savePresetButton { "SAVE PRESET" };
+    juce::TextButton loadPresetButton { "LOAD PRESET" };
+
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> analogAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> driveAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> saturationAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputAttachment;
     std::array<std::unique_ptr<BandControls>, 7> bands;
 
     juce::Rectangle<float> graphBounds;
