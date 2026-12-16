@@ -1,0 +1,74 @@
+name: Build Analog EQ
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Windows VST3
+    runs-on: windows-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Checkout JUCE
+        uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: 8.0.6
+          path: JUCE
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build VST3
+        run: cmake --build build --config Release --target AnalogEQ_VST3
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Analog-EQ-Windows-VST3
+          path: build/AnalogEQ_artefacts/Release/VST3/
+
+  build-macos:
+    name: macOS VST3 and AU
+    runs-on: macos-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Checkout JUCE
+        uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: 8.0.6
+          path: JUCE
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build VST3 and AU
+        run: cmake --build build --config Release --target AnalogEQ_VST3 AnalogEQ_AU
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Analog-EQ-macOS-VST3
+          path: build/AnalogEQ_artefacts/Release/VST3/
+
+      - name: Upload AU
+        uses: actions/upload-artifact@v4
+        with:
+          name: Analog-EQ-macOS-AU
+          path: build/AnalogEQ_artefacts/Release/AU/
