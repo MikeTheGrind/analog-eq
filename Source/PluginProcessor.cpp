@@ -136,7 +136,7 @@ juce::File AnalogEQAudioProcessor::getUserPresetDirectory() const
     return directory;
 }
 
-bool AnalogEQAudioProcessor::saveUserPreset(const juce::File& destination) const
+bool AnalogEQAudioProcessor::saveUserPreset(const juce::File& destination)
 {
     auto target = destination.withFileExtension("xml");
     if (!target.getParentDirectory().exists())
