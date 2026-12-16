@@ -17,7 +17,7 @@ constexpr double maxFrequency = 20000.0;
 AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcessor& p)
     : AudioProcessorEditor(&p), processor(p)
 {
-    setSize(1280, 830);
+    setSize(1280, 930);
     setWantsKeyboardFocus(false);
 
     brand.setText("MIKETHEGRIND AUDIO  /  ANALOG SERIES", juce::dontSendNotification);
@@ -73,13 +73,102 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
     analogAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
         processor.parameters, "ANALOG", analogToggle);
 
-    presetSelector.addItem("Default", 1);
-    presetSelector.addItem("Warm Vocal", 2);
-    presetSelector.addItem("Air & Clarity", 3);
-    presetSelector.setSelectedId(1);
+    // Dedicated analogue controls are connected to the same automatable parameters used by DSP.
+    driveLabel.setText("DRIVE", juce::dontSendNotification);
+    saturationLabel.setText("SATURATION", juce::dontSendNotification);
+    outputLabel.setText("OUTPUT", juce::dontSendNotification);
+    for (auto* label : { &driveLabel, &saturationLabel, &outputLabel })
+    {
+        label->setColour(juce::Label::textColourId, text);
+        label->setJustificationType(juce::Justification::centred);
+        label->setFont(juce::Font(11.0f, juce::Font::bold));
+        addAndMakeVisible(*label);
+    }
+
+    styleKnob(driveSlider);
+    styleKnob(saturationSlider);
+    styleKnob(outputSlider);
+    driveSlider.setNumDecimalPlacesToDisplay(1);
+    saturationSlider.setNumDecimalPlacesToDisplay(1);
+    outputSlider.setNumDecimalPlacesToDisplay(1);
+    addAndMakeVisible(driveSlider);
+    addAndMakeVisible(saturationSlider);
+    addAndMakeVisible(outputSlider);
+
+    driveAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+        processor.parameters, "DRIVE", driveSlider);
+    saturationAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+        processor.parameters, "SATURATION", saturationSlider);
+    outputAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+        processor.parameters, "OUTPUT", outputSlider);
+
+    presetLabel.setText("FACTORY & USER PRESETS", juce::dontSendNotification);
+    presetLabel.setColour(juce::Label::textColourId, gold);
+    presetLabel.setFont(juce::Font(12.0f, juce::Font::bold));
+    addAndMakeVisible(presetLabel);
+
+    const auto factoryNames = AnalogEQAudioProcessor::getFactoryPresetNames();
+    for (int i = 0; i < factoryNames.size(); ++i)
+        presetSelector.addItem(factoryNames[i], i + 1);
+
+    presetSelector.setSelectedId(1, juce::dontSendNotification);
     presetSelector.setColour(juce::ComboBox::backgroundColourId, panel);
     presetSelector.setColour(juce::ComboBox::textColourId, text);
     addAndMakeVisible(presetSelector);
+    presetSelector.onChange = [this]
+    {
+        const auto selectedID = presetSelector.getSelectedId();
+        if (selectedID > 0)
+        {
+            processor.loadFactoryPreset(selectedID - 1);
+            presetStatus.setText("FACTORY PRESET: " + presetSelector.getText(), juce::dontSendNotification);
+        }
+    };
+
+    for (auto* button : { &savePresetButton, &loadPresetButton })
+    {
+        button->setColour(juce::TextButton::buttonColourId, panel);
+        button->setColour(juce::TextButton::textColourOffId, gold);
+        button->setColour(juce::TextButton::textColourOnId, text);
+        addAndMakeVisible(*button);
+    }
+
+    presetStatus.setText("Factory profiles ready  |  User presets use XML files", juce::dontSendNotification);
+    presetStatus.setColour(juce::Label::textColourId, muted);
+    presetStatus.setFont(juce::Font(11.0f));
+    addAndMakeVisible(presetStatus);
+
+    savePresetButton.onClick = [this]
+    {
+        juce::FileChooser chooser("Save Analog EQ preset",
+            processor.getUserPresetDirectory().getChildFile("My Preset.xml"), "*.xml");
+        if (chooser.browseForFileToSave(true))
+        {
+            const auto destination = chooser.getResult().withFileExtension("xml");
+            if (processor.saveUserPreset(destination))
+                presetStatus.setText("SAVED: " + destination.getFileNameWithoutExtension(), juce::dontSendNotification);
+            else
+                presetStatus.setText("Could not save preset file.", juce::dontSendNotification);
+        }
+    };
+
+    loadPresetButton.onClick = [this]
+    {
+        juce::FileChooser chooser("Load Analog EQ preset", processor.getUserPresetDirectory(), "*.xml");
+        if (chooser.browseForFileToOpen())
+        {
+            const auto source = chooser.getResult();
+            if (processor.loadUserPreset(source))
+            {
+                presetSelector.setSelectedId(0, juce::dontSendNotification);
+                presetStatus.setText("LOADED: " + source.getFileNameWithoutExtension(), juce::dontSendNotification);
+            }
+            else
+            {
+                presetStatus.setText("Invalid Analog EQ preset file.", juce::dontSendNotification);
+            }
+        }
+    };
 
     startTimerHz(30);
 }
@@ -322,9 +411,20 @@ void AnalogEQAudioProcessorEditor::resized()
         }
     }
 
-    analogToggle.setBounds(38, 780, 210, 28);
-    presetSelector.setBounds(getWidth() - 245, 780, 205, 28);
-    footer.setBounds(300, 780, 500, 28);
+    driveLabel.setBounds(35, 758, 125, 20);
+    saturationLabel.setBounds(170, 758, 125, 20);
+    outputLabel.setBounds(305, 758, 125, 20);
+    driveSlider.setBounds(30, 777, 135, 120);
+    saturationSlider.setBounds(165, 777, 135, 120);
+    outputSlider.setBounds(300, 777, 135, 120);
+    analogToggle.setBounds(455, 815, 190, 30);
+
+    presetLabel.setBounds(680, 752, 400, 22);
+    presetSelector.setBounds(680, 780, 260, 34);
+    loadPresetButton.setBounds(950, 780, 120, 34);
+    savePresetButton.setBounds(1080, 780, 155, 34);
+    presetStatus.setBounds(680, 824, 560, 34);
+    footer.setBounds(380, 895, 520, 22);
 }
 
 void AnalogEQAudioProcessorEditor::mouseDown(const juce::MouseEvent& event)
