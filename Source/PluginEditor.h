@@ -63,6 +63,7 @@ private:
     static float graphYForDb(float db, const juce::Rectangle<float>& bounds);
     void drawSpectrum(juce::Graphics&, bool postEQ, juce::Colour colour);
     void setParameterFromGesture(juce::RangedAudioParameter*, float value);
+    void setParameterFromControl(juce::RangedAudioParameter*, float value);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AnalogEQAudioProcessorEditor)
 };
