@@ -1,16 +1,23 @@
 #pragma once
 #include "PluginProcessor.h"
 
-class AnalogEQAudioProcessorEditor final : public juce::AudioProcessorEditor
+class AnalogEQAudioProcessorEditor final : public juce::AudioProcessorEditor,
+                                           private juce::Timer
 {
 public:
     explicit AnalogEQAudioProcessorEditor(AnalogEQAudioProcessor&);
-    ~AnalogEQAudioProcessorEditor() override = default;
+    ~AnalogEQAudioProcessorEditor() override;
 
     void paint(juce::Graphics&) override;
     void resized() override;
+    void mouseDown(const juce::MouseEvent&) override;
+    void mouseDrag(const juce::MouseEvent&) override;
+    void mouseUp(const juce::MouseEvent&) override;
 
 private:
+    static constexpr int curvePoints = 256;
+    static constexpr int spectrumPoints = 220;
+
     struct BandControls
     {
         juce::Slider frequency, gain, q;
@@ -21,12 +28,26 @@ private:
     };
 
     AnalogEQAudioProcessor& processor;
-    juce::Label brand, productName, footer;
+    juce::Label brand, productName, footer, graphLegend;
     juce::ComboBox presetSelector;
     juce::ToggleButton analogToggle;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> analogAttachment;
     std::array<std::unique_ptr<BandControls>, 7> bands;
 
+    juce::Rectangle<float> graphBounds;
+    int selectedBand = -1;
+    juce::RangedAudioParameter* draggedFrequency = nullptr;
+    juce::RangedAudioParameter* draggedGain = nullptr;
+
     void styleKnob(juce::Slider&);
+    void timerCallback() override;
+    float parameterValue(const juce::String& id) const;
+    juce::Point<float> graphPointForBand(int band) const;
+    float frequencyFromGraphX(float x) const;
+    float gainFromGraphY(float y) const;
+    static float graphYForDb(float db, const juce::Rectangle<float>& bounds);
+    void drawSpectrum(juce::Graphics&, bool postEQ, juce::Colour colour);
+    void setParameterFromGesture(juce::RangedAudioParameter*, float value);
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AnalogEQAudioProcessorEditor)
 };
