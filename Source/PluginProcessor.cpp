@@ -404,41 +404,43 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     juce::dsp::AudioBlock<const float> inputBlock(buffer);
     auto oversampledBlock = saturatorOversampling.processSamplesUp(inputBlock);
 
-    for (size_t channel = 0; channel < oversampledBlock.getNumChannels(); ++channel)
+    for (size_t sample = 0; sample < oversampledBlock.getNumSamples(); ++sample)
     {
-        auto* samples = oversampledBlock.getChannelPointer(channel);
-        for (size_t sample = 0; sample < oversampledBlock.getNumSamples(); ++sample)
-        {
-            const float dry = samples[sample];
-            const float drivePercent = driveSmoother.getNextValue();
-            const float saturation = juce::jlimit(0.0f, 1.0f, saturationSmoother.getNextValue() * 0.01f);
-            const float analogBlend = analogBlendSmoother.getNextValue();
-            const float outputGain = outputGainSmoother.getNextValue();
+        // Advance each smoother once per audio frame so left and right channels
+        // always receive identical gain and saturation values.
+        const float drivePercent = driveSmoother.getNextValue();
+        const float saturation = juce::jlimit(0.0f, 1.0f, saturationSmoother.getNextValue() * 0.01f);
+        const float analogBlend = analogBlendSmoother.getNextValue();
+        const float outputGain = outputGainSmoother.getNextValue();
 
-            const float driveDb = drivePercent * 0.18f; // 0..18 dB of preamp drive.
-            const float driveGain = juce::Decibels::decibelsToGain(driveDb);
+        const float driveDb = drivePercent * 0.18f; // 0..18 dB of preamp drive.
+        const float driveGain = juce::Decibels::decibelsToGain(driveDb);
+        const float makeup = juce::Decibels::decibelsToGain(-driveDb * 0.35f);
+        const float curve = 1.0f + saturation * 5.0f;
+        const float bias = saturation * 0.10f;
+        const float biasTanh = std::tanh(bias * curve);
+        const float slope = juce::jmax(0.001f, curve * (1.0f - biasTanh * biasTanh));
+        const float asymmetryMix = saturation * 0.25f;
+
+        for (size_t channel = 0; channel < oversampledBlock.getNumChannels(); ++channel)
+        {
+            auto* samples = oversampledBlock.getChannelPointer(channel);
+            const float dry = samples[sample];
             float wet = dry * driveGain;
 
             if (saturation > 0.0001f)
             {
                 // A normalized soft-knee curve keeps low-level gain stable while increasing
                 // harmonic density as Saturation rises. A small bias adds controllable even harmonics.
-                const float curve = 1.0f + saturation * 5.0f;
                 const float symmetric = std::tanh(wet * curve) / curve;
-                const float bias = saturation * 0.10f;
-                const float biasTanh = std::tanh(bias * curve);
-                const float slope = juce::jmax(0.001f, curve * (1.0f - biasTanh * biasTanh));
                 const float asymmetric = (std::tanh((wet + bias) * curve) - biasTanh) / slope;
-                const float asymmetryMix = saturation * 0.25f;
                 const float shaped = symmetric * (1.0f - asymmetryMix) + asymmetric * asymmetryMix;
                 wet += (shaped - wet) * saturation;
             }
 
             // Partial automatic makeup compensates some of the preamp gain without removing
             // the natural increase in density and loudness.
-            const float makeup = juce::Decibels::decibelsToGain(-driveDb * 0.35f);
             wet *= makeup;
-
             const float analogOutput = dry + (wet - dry) * analogBlend;
             samples[sample] = analogOutput * outputGain;
         }
