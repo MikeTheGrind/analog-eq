@@ -64,21 +64,21 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
     instrumentSelector.onChange = [this]
     {
         if (instrumentSelector.getSelectedId() > 0)
-            setParameterFromGesture(processor.parameters.getParameter("INSTRUMENT"),
+            setParameterFromControl(processor.parameters.getParameter("INSTRUMENT"),
                                     static_cast<float>(instrumentSelector.getSelectedId() - 1));
     };
 
     stringCountSelector.onChange = [this]
     {
         if (stringCountSelector.getSelectedId() > 0)
-            setParameterFromGesture(processor.parameters.getParameter("STRINGCOUNT"),
+            setParameterFromControl(processor.parameters.getParameter("STRINGCOUNT"),
                                     static_cast<float>(stringCountSelector.getSelectedId() - 1));
     };
 
     tuningSelector.onChange = [this]
     {
         if (tuningSelector.getSelectedId() > 0)
-            setParameterFromGesture(processor.parameters.getParameter("TUNING"),
+            setParameterFromControl(processor.parameters.getParameter("TUNING"),
                                     static_cast<float>(tuningSelector.getSelectedId() - 1));
     };
 
@@ -303,6 +303,16 @@ void AnalogEQAudioProcessorEditor::setParameterFromGesture(juce::RangedAudioPara
 {
     if (parameter != nullptr)
         parameter->setValueNotifyingHost(parameter->convertTo0to1(newValue));
+}
+
+void AnalogEQAudioProcessorEditor::setParameterFromControl(juce::RangedAudioParameter* parameter, float newValue)
+{
+    if (parameter == nullptr)
+        return;
+
+    parameter->beginChangeGesture();
+    parameter->setValueNotifyingHost(parameter->convertTo0to1(newValue));
+    parameter->endChangeGesture();
 }
 
 void AnalogEQAudioProcessorEditor::drawSpectrum(juce::Graphics& g, bool postEQ, juce::Colour colour)
