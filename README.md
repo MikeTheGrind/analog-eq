@@ -10,7 +10,7 @@ A cross-platform stereo equalizer plug-in built with JUCE 8 and C++17.
 - Seven-band EQ with a logarithmic response graph and draggable frequency/gain nodes.
 - Live FFT spectrum display for the input signal and the signal after EQ.
 - Analog Character stage with Drive, Saturation, output level, parameter smoothing, and 2x oversampling for the nonlinear stage.
-- Five factory profiles: Init / Flat, Warm Vocal, Air & Clarity, Punchy Mix, and Gentle Master.
+- 28 factory profiles, including dedicated metal and rock tones for rhythm/lead guitars and bass, kick, snare, rock vocals, and metal/rock mix buses. Each profile includes a short usage description.
 - User presets can be saved to and loaded from XML files through asynchronous file dialogs.
 - Plug-in parameters and host state are serialized through the JUCE AudioProcessorValueTreeState.
 
