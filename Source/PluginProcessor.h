@@ -36,7 +36,7 @@ public:
 
     static juce::StringArray getFactoryPresetNames();
     void loadFactoryPreset(int presetIndex);
-    bool saveUserPreset(const juce::File& destination) const;
+    bool saveUserPreset(const juce::File& destination);
     bool loadUserPreset(const juce::File& source);
     juce::File getUserPresetDirectory() const;
 
