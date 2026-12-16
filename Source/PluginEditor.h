@@ -30,6 +30,8 @@ private:
     AnalogEQAudioProcessor& processor;
     juce::Label brand, productName, footer, graphLegend;
     juce::ComboBox presetSelector;
+    juce::ComboBox instrumentSelector, stringCountSelector, tuningSelector;
+    juce::Label tuningSetupLabel, tuningInfo;
     juce::ToggleButton analogToggle;
     juce::Slider driveSlider, saturationSlider, outputSlider;
     juce::Label driveLabel, saturationLabel, outputLabel, presetLabel, presetStatus;
@@ -45,10 +47,14 @@ private:
 
     juce::Rectangle<float> graphBounds;
     int selectedBand = -1;
+    int lastInstrument = -1;
+    int lastStringChoice = -1;
+    int lastTuningChoice = -1;
     juce::RangedAudioParameter* draggedFrequency = nullptr;
     juce::RangedAudioParameter* draggedGain = nullptr;
 
     void styleKnob(juce::Slider&);
+    void refreshTuningSelector();
     void timerCallback() override;
     float parameterValue(const juce::String& id) const;
     juce::Point<float> graphPointForBand(int band) const;
