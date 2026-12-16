@@ -10,7 +10,9 @@ A cross-platform stereo equalizer plug-in built with JUCE 8 and C++17.
 - Seven-band EQ with a logarithmic response graph and draggable frequency/gain nodes.
 - Live FFT spectrum display for the input signal and the signal after EQ.
 - Analog Character stage with Drive, Saturation, output level, parameter smoothing, and 2x oversampling for the nonlinear stage.
-- 28 factory profiles, including dedicated metal and rock tones for rhythm/lead guitars and bass, kick, snare, rock vocals, and metal/rock mix buses. Each profile includes a short usage description.
+- 51 factory profiles, including metal/rock rhythm and lead guitars, 7/8/9-string and drop-tuned guitars, classic tube-amp-inspired voicings, modern high-gain tones, bass, drums, vocals, and mix-bus starting points. Each profile includes a short usage description.
+- Instrument setup menu for electric guitar or bass, dynamic string-count choices, and 30 stored tuning options with note names and lowest-string frequency summaries. Guitar choices cover 6–9 strings; bass choices cover 4–9 strings.
+- Instrument, string-count, and tuning selections are stored as plug-in parameters and therefore travel with DAW projects and user preset XML files.
 - User presets can be saved to and loaded from XML files through asynchronous file dialogs.
 - Plug-in parameters and host state are serialized through the JUCE AudioProcessorValueTreeState.
 
