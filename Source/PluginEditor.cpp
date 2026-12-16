@@ -140,34 +140,51 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
 
     savePresetButton.onClick = [this]
     {
-        juce::FileChooser chooser("Save Analog EQ preset",
+        fileChooser = std::make_unique<juce::FileChooser>(
+            "Save Analog EQ preset",
             processor.getUserPresetDirectory().getChildFile("My Preset.xml"), "*.xml");
-        if (chooser.browseForFileToSave(true))
+
+        const auto flags = juce::FileBrowserComponent::saveMode
+                         | juce::FileBrowserComponent::canSelectFiles;
+        fileChooser->launchAsync(flags, [this](const juce::FileChooser& chooser)
         {
-            const auto destination = chooser.getResult().withFileExtension("xml");
-            if (processor.saveUserPreset(destination))
-                presetStatus.setText("SAVED: " + destination.getFileNameWithoutExtension(), juce::dontSendNotification);
-            else
-                presetStatus.setText("Could not save preset file.", juce::dontSendNotification);
-        }
+            const auto selectedFile = chooser.getResult();
+            if (selectedFile != juce::File())
+            {
+                const auto destination = selectedFile.withFileExtension("xml");
+                if (processor.saveUserPreset(destination))
+                    presetStatus.setText("SAVED: " + destination.getFileNameWithoutExtension(), juce::dontSendNotification);
+                else
+                    presetStatus.setText("Could not save preset file.", juce::dontSendNotification);
+            }
+            fileChooser.reset();
+        });
     };
 
     loadPresetButton.onClick = [this]
     {
-        juce::FileChooser chooser("Load Analog EQ preset", processor.getUserPresetDirectory(), "*.xml");
-        if (chooser.browseForFileToOpen())
+        fileChooser = std::make_unique<juce::FileChooser>(
+            "Load Analog EQ preset", processor.getUserPresetDirectory(), "*.xml");
+
+        const auto flags = juce::FileBrowserComponent::openMode
+                         | juce::FileBrowserComponent::canSelectFiles;
+        fileChooser->launchAsync(flags, [this](const juce::FileChooser& chooser)
         {
             const auto source = chooser.getResult();
-            if (processor.loadUserPreset(source))
+            if (source != juce::File())
             {
-                presetSelector.setSelectedId(0, juce::dontSendNotification);
-                presetStatus.setText("LOADED: " + source.getFileNameWithoutExtension(), juce::dontSendNotification);
+                if (processor.loadUserPreset(source))
+                {
+                    presetSelector.setSelectedId(0, juce::dontSendNotification);
+                    presetStatus.setText("LOADED: " + source.getFileNameWithoutExtension(), juce::dontSendNotification);
+                }
+                else
+                {
+                    presetStatus.setText("Invalid Analog EQ preset file.", juce::dontSendNotification);
+                }
             }
-            else
-            {
-                presetStatus.setText("Invalid Analog EQ preset file.", juce::dontSendNotification);
-            }
-        }
+            fileChooser.reset();
+        });
     };
 
     startTimerHz(30);
