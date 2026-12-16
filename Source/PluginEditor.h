@@ -35,6 +35,7 @@ private:
     juce::Label driveLabel, saturationLabel, outputLabel, presetLabel, presetStatus;
     juce::TextButton savePresetButton { "SAVE PRESET" };
     juce::TextButton loadPresetButton { "LOAD PRESET" };
+    std::unique_ptr<juce::FileChooser> fileChooser;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> analogAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> driveAttachment;
