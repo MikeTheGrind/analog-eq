@@ -182,11 +182,14 @@ void AnalogEQAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     for (auto& filter : filters)
         filter.prepare(spec);
 
-    saturatorOversampling.initProcessing(static_cast<size_t>(samplesPerBlock));
-    saturatorOversampling.reset();
-    setLatencySamples(juce::roundToInt(saturatorOversampling.getLatencyInSamples()));
+    saturatorOversampling = std::make_unique<juce::dsp::Oversampling<float>>(
+        static_cast<size_t>(getTotalNumOutputChannels()), 1,
+        juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
+    saturatorOversampling->initProcessing(static_cast<size_t>(samplesPerBlock));
+    saturatorOversampling->reset();
+    setLatencySamples(juce::roundToInt(saturatorOversampling->getLatencyInSamples()));
 
-    const auto oversampledRate = sampleRate * (double)saturatorOversampling.getOversamplingFactor();
+    const auto oversampledRate = sampleRate * (double)saturatorOversampling->getOversamplingFactor();
     driveSmoother.reset(oversampledRate, 0.025);
     saturationSmoother.reset(oversampledRate, 0.025);
     outputGainSmoother.reset(oversampledRate, 0.020);
@@ -402,7 +405,7 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     analogBlendSmoother.setTargetValue(value("ANALOG") >= 0.5f ? 1.0f : 0.0f);
 
     juce::dsp::AudioBlock<const float> inputBlock(buffer);
-    auto oversampledBlock = saturatorOversampling.processSamplesUp(inputBlock);
+    auto oversampledBlock = saturatorOversampling->processSamplesUp(inputBlock);
 
     for (size_t sample = 0; sample < oversampledBlock.getNumSamples(); ++sample)
     {
@@ -447,7 +450,7 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     }
 
     juce::dsp::AudioBlock<float> outputBlock(buffer);
-    saturatorOversampling.processSamplesDown(outputBlock);
+    saturatorOversampling->processSamplesDown(outputBlock);
 
     if (canAnalyze)
         pushAnalyzerSamples(analyzerPostEQBuffer, numSamples);
