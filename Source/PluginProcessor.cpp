@@ -9,33 +9,135 @@ constexpr int fftHopSize = AnalogEQAudioProcessor::fftSize / 2;
 struct FactoryPreset
 {
     const char* name;
+    const char* description;
     float drive, saturation, output;
     std::array<float, 7> frequency;
     std::array<float, 7> gain;
     std::array<float, 7> q;
 };
 
-const std::array<FactoryPreset, 5> factoryPresets {{
-    { "Init / Flat", 0.0f, 0.0f, 0.0f,
+// Profiles are starting points for different sources and arrangements.
+// Values are intentionally moderate; the correct setting depends on the recording,
+// tuning, pickups, microphone, arrangement and gain staging.
+const std::array<FactoryPreset, 28> factoryPresets {{
+    { "Init / Flat", "Neutral starting point with no added EQ or saturation.", 0.0f, 0.0f, 0.0f,
       {{35, 100, 350, 1800, 5000, 12000, 19000}},
       {{0, 0, 0, 0, 0, 0, 0}},
       {{0.707f, 0.8f, 1.0f, 1.0f, 1.0f, 0.707f, 0.707f}} },
-    { "Warm Vocal", 12.0f, 24.0f, -0.5f,
+    { "Warm Vocal", "Gentle warmth, presence and a restrained top-end lift.", 12.0f, 24.0f, -0.5f,
       {{75, 120, 280, 3000, 6500, 14000, 19000}},
       {{0, 1.2f, -1.5f, 2.2f, -0.8f, 1.8f, 0}},
       {{0.707f, 0.8f, 1.1f, 0.85f, 1.1f, 0.707f, 0.707f}} },
-    { "Air & Clarity", 4.0f, 8.0f, -0.2f,
+    { "Air & Clarity", "Subtle low-mid cleanup with added upper-air detail.", 4.0f, 8.0f, -0.2f,
       {{65, 110, 350, 2400, 5200, 12500, 19500}},
       {{0, -0.5f, -1.0f, 1.0f, 0.8f, 2.8f, 0}},
       {{0.707f, 0.8f, 1.0f, 0.9f, 1.0f, 0.707f, 0.707f}} },
-    { "Punchy Mix", 22.0f, 38.0f, -1.0f,
+    { "Punchy Mix", "Broad low-end weight and upper-mid punch for a dense mix.", 22.0f, 38.0f, -1.0f,
       {{32, 90, 250, 1200, 4500, 11500, 19500}},
       {{0, 2.5f, -2.0f, 1.5f, 1.0f, 1.0f, 0}},
       {{0.707f, 0.8f, 1.1f, 0.9f, 1.0f, 0.707f, 0.707f}} },
-    { "Gentle Master", 5.0f, 10.0f, -0.3f,
+    { "Gentle Master", "Small tonal contour and light harmonic density for a mix bus.", 5.0f, 10.0f, -0.3f,
       {{30, 75, 300, 2000, 6000, 12000, 19500}},
       {{0, 0.7f, -0.7f, 0.5f, -0.5f, 1.0f, 0}},
-      {{0.707f, 0.8f, 1.0f, 0.9f, 1.0f, 0.707f, 0.707f}} }
+      {{0.707f, 0.8f, 1.0f, 0.9f, 1.0f, 0.707f, 0.707f}} },
+
+    // METAL — electric guitars and bass
+    { "METAL | Modern Rhythm", "Tight low end, reduced mud and defined pick attack.", 10.0f, 22.0f, -0.6f,
+      {{85, 110, 300, 950, 3500, 10500, 15000}},
+      {{0, -1.0f, -3.0f, -1.0f, 3.0f, 1.5f, 0}},
+      {{0.707f, 0.8f, 1.15f, 1.0f, 0.9f, 0.707f, 0.707f}} },
+    { "METAL | Drop-Tuned Tight", "Controls extended low-string energy and adds note definition.", 16.0f, 30.0f, -1.0f,
+      {{75, 95, 250, 900, 4200, 11000, 13800}},
+      {{0, -2.0f, -2.8f, -0.8f, 3.4f, 1.0f, 0}},
+      {{0.707f, 0.85f, 1.1f, 1.0f, 0.85f, 0.707f, 0.707f}} },
+    { "METAL | Thrash Rhythm", "Fast, forward rhythm tone with trimmed low mids and bite.", 13.0f, 27.0f, -0.8f,
+      {{90, 125, 350, 1300, 3300, 8200, 15000}},
+      {{0, -1.2f, -2.2f, -0.4f, 2.8f, 0.8f, 0}},
+      {{0.707f, 0.8f, 1.1f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+    { "METAL | Death Grind", "Aggressive pick and grind presence with controlled boom.", 20.0f, 38.0f, -1.2f,
+      {{80, 105, 430, 1500, 4500, 9500, 14500}},
+      {{0, -0.8f, -3.0f, 0.6f, 3.2f, 0.6f, 0}},
+      {{0.707f, 0.8f, 1.2f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+    { "METAL | Black Metal Bite", "Leaner lows and upper-mid edge while retaining some atmosphere.", 17.0f, 34.0f, -1.0f,
+      {{115, 175, 500, 1600, 5400, 12000, 17200}},
+      {{0, -2.0f, -2.2f, 0.8f, 2.2f, 1.0f, 0}},
+      {{0.707f, 0.8f, 1.15f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "METAL | Doom / Stoner", "Thick low mids, softer top and heavier harmonic texture.", 24.0f, 46.0f, -1.3f,
+      {{55, 110, 300, 900, 2500, 7200, 10800}},
+      {{0, 2.2f, 1.0f, -1.8f, -1.0f, -2.0f, 0}},
+      {{0.707f, 0.9f, 1.0f, 1.0f, 1.0f, 0.8f, 0.707f}} },
+    { "METAL | Djent Attack", "Tight transient focus, reduced boxiness and a crisp upper-mid edge.", 18.0f, 34.0f, -1.0f,
+      {{90, 100, 280, 1100, 4100, 10200, 16000}},
+      {{0, -2.0f, -3.0f, 0.5f, 3.8f, 1.2f, 0}},
+      {{0.707f, 0.8f, 1.15f, 1.0f, 0.85f, 0.707f, 0.707f}} },
+    { "METAL | Lead Guitar", "Forward lead tone with focused mids and smoother low end.", 12.0f, 22.0f, -0.6f,
+      {{110, 180, 480, 1600, 3300, 8500, 14200}},
+      {{0, -2.0f, -1.2f, 2.0f, 2.4f, 0.8f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.9f, 0.9f, 0.707f, 0.707f}} },
+    { "METAL | Vintage Heavy", "Fuller vintage voicing with a less sharp upper edge.", 22.0f, 34.0f, -1.0f,
+      {{75, 120, 350, 950, 3000, 6800, 11200}},
+      {{0, 1.0f, -1.0f, 1.4f, 1.2f, 0.4f, 0}},
+      {{0.707f, 0.9f, 1.0f, 1.0f, 0.95f, 0.8f, 0.707f}} },
+    { "METAL | Bass Grind", "Low-end foundation with upper-mid articulation for busy bass lines.", 14.0f, 28.0f, -0.8f,
+      {{35, 75, 220, 700, 1800, 5000, 9800}},
+      {{0, 1.5f, -2.0f, 1.2f, 2.4f, 0.8f, 0}},
+      {{0.707f, 0.85f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+
+    // ROCK — guitars, bass and vocal character
+    { "ROCK | Classic Rhythm", "Balanced classic-rock body with a little midrange push.", 16.0f, 26.0f, -0.6f,
+      {{75, 120, 300, 1200, 3000, 9000, 13200}},
+      {{0, 1.0f, -1.0f, 1.0f, 1.6f, 0.6f, 0}},
+      {{0.707f, 0.9f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "ROCK | Hard Crunch", "Punchy hard-rock crunch with a cleaner low-mid pocket.", 20.0f, 32.0f, -0.9f,
+      {{85, 110, 350, 1300, 3600, 8500, 14200}},
+      {{0, 0.5f, -2.0f, 1.0f, 2.5f, 0.9f, 0}},
+      {{0.707f, 0.85f, 1.1f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+    { "ROCK | Alternative", "Modern alternative-rock balance with weight and clear presence.", 12.0f, 18.0f, -0.5f,
+      {{70, 100, 280, 1000, 3200, 10000, 16200}},
+      {{0, 1.0f, -1.5f, 0.5f, 1.5f, 1.0f, 0}},
+      {{0.707f, 0.9f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "ROCK | Punk Drive", "Lean, energetic voicing with a tight low end and cutting mids.", 22.0f, 34.0f, -1.0f,
+      {{95, 130, 400, 1500, 4000, 9500, 14200}},
+      {{0, -1.0f, -1.8f, 1.0f, 2.0f, 0.5f, 0}},
+      {{0.707f, 0.8f, 1.1f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+    { "ROCK | Grunge Wall", "Dense midrange wall with softened upper treble.", 20.0f, 40.0f, -1.2f,
+      {{70, 100, 350, 1400, 2800, 7000, 11800}},
+      {{0, 1.5f, -1.0f, 1.0f, 1.8f, -0.5f, 0}},
+      {{0.707f, 0.9f, 1.0f, 1.0f, 0.9f, 0.8f, 0.707f}} },
+    { "ROCK | Blues Lead", "Warm lead tone with vocal-like mids and a rounded top.", 15.0f, 23.0f, -0.5f,
+      {{100, 180, 400, 1200, 2800, 6500, 12600}},
+      {{0, -1.5f, -1.0f, 2.0f, 2.0f, 0.8f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.9f, 0.95f, 0.8f, 0.707f}} },
+    { "ROCK | Indie Clean", "Cleaner guitar voicing with less low-mid congestion and extra air.", 5.0f, 9.0f, -0.2f,
+      {{100, 200, 450, 1800, 4000, 10000, 17200}},
+      {{0, -2.0f, -1.0f, 1.0f, 1.5f, 1.4f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.95f, 0.95f, 0.707f, 0.707f}} },
+    { "ROCK | Classic Bass", "Rounded bass foundation with enough upper-mid note definition.", 8.0f, 15.0f, -0.3f,
+      {{35, 80, 250, 800, 2200, 6000, 10200}},
+      {{0, 2.0f, -1.5f, 0.6f, 1.1f, 0.4f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+
+    // MIX AND SOURCE SUPPORT
+    { "MIX | Metal Bus Tight", "Subtle mix-bus contour for a dense metal arrangement.", 4.0f, 9.0f, -0.8f,
+      {{28, 70, 250, 1000, 4000, 12000, 18500}},
+      {{0, 0.5f, -1.0f, 0.0f, 1.0f, 1.0f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "MIX | Rock Bus Glue", "Gentle low-mid cleanup and top-end openness for a rock bus.", 6.0f, 12.0f, -0.6f,
+      {{25, 80, 300, 1500, 3500, 12000, 18800}},
+      {{0, 0.8f, -0.8f, 0.5f, 0.8f, 1.0f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "DRUMS | Metal Kick", "Kick weight and beater attack with a restrained low-mid cut.", 10.0f, 18.0f, -0.5f,
+      {{30, 65, 250, 3500, 5200, 10500, 16500}},
+      {{0, 2.0f, -2.0f, 1.5f, 2.0f, 0.5f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.9f, 0.9f, 0.707f, 0.707f}} },
+    { "DRUMS | Snare Crack", "Snare body and crack with reduced boxiness.", 8.0f, 15.0f, -0.4f,
+      {{90, 180, 450, 1500, 4500, 10000, 17600}},
+      {{0, 1.0f, -2.0f, 0.5f, 2.5f, 1.2f, 0}},
+      {{0.707f, 0.9f, 1.1f, 1.0f, 0.9f, 0.707f, 0.707f}} },
+    { "VOCAL | Rock Presence", "Rock vocal focus: controlled lows, presence and a touch of air.", 4.0f, 7.0f, -0.3f,
+      {{100, 180, 320, 2000, 4200, 12000, 18500}},
+      {{0, -1.0f, -1.5f, 1.0f, 2.0f, 1.0f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} }
 }};
 }
 
@@ -103,6 +205,13 @@ juce::StringArray AnalogEQAudioProcessor::getFactoryPresetNames()
     for (const auto& preset : factoryPresets)
         names.add(preset.name);
     return names;
+}
+
+juce::String AnalogEQAudioProcessor::getFactoryPresetDescription(int presetIndex)
+{
+    if (!juce::isPositiveAndBelow(presetIndex, (int)factoryPresets.size()))
+        return {};
+    return factoryPresets[(size_t)presetIndex].description;
 }
 
 void AnalogEQAudioProcessor::loadFactoryPreset(int presetIndex)
