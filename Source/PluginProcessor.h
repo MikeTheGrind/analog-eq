@@ -49,13 +49,33 @@ public:
     void calculateEQResponse(const double* frequenciesHz, double* responseDb, size_t numPoints) const;
     float getSpectrumMagnitude(bool postEQ, int bin) const noexcept;
     double getAnalysisSampleRate() const noexcept { return getSampleRate(); }
+    void setAnalysisEnabled(bool enabled) noexcept
+    {
+        analysisEnabled.store(enabled, std::memory_order_relaxed);
+    }
 
 private:
     using Filter = juce::dsp::IIR::Filter<float>;
     using Coefficients = juce::dsp::IIR::Coefficients<float>;
     using StereoFilter = juce::dsp::ProcessorDuplicator<Filter, Coefficients>;
 
+    struct FilterParameterRefs
+    {
+        std::atomic<float>* frequency = nullptr;
+        std::atomic<float>* gain = nullptr;
+        std::atomic<float>* q = nullptr;
+        std::atomic<float>* enabled = nullptr;
+        float lastFrequency = 0.0f;
+        float lastGain = 0.0f;
+        float lastQ = 0.0f;
+    };
+
     std::array<StereoFilter, 7> filters;
+    std::array<FilterParameterRefs, 7> filterParameters;
+    std::array<std::array<std::atomic<float>, 6>, 7> responseCoefficients {};
+    std::array<std::atomic<bool>, 7> responseBandEnabled {};
+    bool filterParametersInitialised = false; // Audio-thread owned.
+    std::atomic<bool> analysisEnabled { false };
     juce::dsp::ProcessSpec spec {};
     void updateFilters();
     float value(const juce::String& parameterID) const;
