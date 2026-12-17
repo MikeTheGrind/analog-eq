@@ -10,6 +10,19 @@ const juce::StringArray factoryPresetCategoryNames {
     "Drums", "Guitars", "Bass", "Vocal", "Mix", "Mastering"
 };
 
+struct FactoryPreset
+{
+    const char* name;
+    const char* description;
+    float drive, saturation, output;
+    std::array<float, 7> frequency;
+    std::array<float, 7> gain;
+    std::array<float, 7> q;
+    int instrument = -1; // 0 = guitar, 1 = bass
+    int stringCount = 0;
+    const char* tuningName = nullptr;
+};
+
 int getFactoryPresetCategory(const FactoryPreset& preset)
 {
     const juce::String name(preset.name);
@@ -34,18 +47,6 @@ int getFactoryPresetCategory(const FactoryPreset& preset)
     return 1; // Guitar-oriented profiles: Metal, Rock, extended range, Tube and Modern.
 }
 
-struct FactoryPreset
-{
-    const char* name;
-    const char* description;
-    float drive, saturation, output;
-    std::array<float, 7> frequency;
-    std::array<float, 7> gain;
-    std::array<float, 7> q;
-    int instrument = -1; // 0 = guitar, 1 = bass
-    int stringCount = 0;
-    const char* tuningName = nullptr;
-};
 
 // Profiles are starting points for different sources and arrangements.
 // Values are intentionally moderate; the correct setting depends on the recording,
