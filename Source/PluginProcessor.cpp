@@ -242,7 +242,7 @@ const std::array<FactoryPreset, 80> factoryPresets {{
     { "VOCAL | Rock Presence", "Rock vocal focus: controlled lows, presence and a touch of air.", 4.0f, 7.0f, -0.3f,
       {{100, 180, 320, 2000, 4200, 12000, 18500}},
       {{0, -1.0f, -1.5f, 1.0f, 2.0f, 1.0f, 0}},
-      {{0.707f, 0.8f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}},
+      {{0.707f, 0.8f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} },
 
     // VOCAL COLLECTION — starting points for different vocal registers and recording styles.
     { "VOCAL | Intimate Lead", "Close vocal tone with gentle proximity control, forward articulation and soft air.", 2.0f, 4.0f, -0.4f,
@@ -419,7 +419,7 @@ const std::array<TuningEntry, 70> tuningEntries {{
     // Bass 8-string
     {1, 8, "C# Standard", "C#0 F#0 B0 E1 A1 D2 G2 C3", "C#0", 13},
     // Bass 9-string (custom extended-range example)
-    {1, 9, "B Extended", "B0 F#1 B1 E2 A2 D3 G3 C4 F4", "B0", 23}
+    {1, 9, "B Extended", "B0 F#1 B1 E2 A2 D3 G3 C4 F4", "B0", 23},
 
     // Additional 6-string guitar tunings: alternate standards, open, modal and baritone.
     {0, 6, "Eb Standard", "Eb2 Ab2 Db3 Gb3 Bb3 Eb4", "Eb2", 39},
