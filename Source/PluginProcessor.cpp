@@ -499,6 +499,7 @@ AnalogEQAudioProcessor::AnalogEQAudioProcessor()
     : AudioProcessor(BusesProperties()
           .withInput("Input", juce::AudioChannelSet::stereo(), true)
           .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      juce::Thread("Analog EQ FFT"),
       parameters(*this, nullptr, "ANALOG_EQ_STATE", createParameterLayout())
 {
     for (auto& sample : inputSpectrum)
@@ -520,6 +521,14 @@ AnalogEQAudioProcessor::AnalogEQAudioProcessor()
         refs.enabled = parameters.getRawParameterValue(bandIDs[i] + "ON");
         responseBandEnabled[(size_t)i].store(true, std::memory_order_relaxed);
     }
+
+    // Run spectrum analysis away from the real-time audio callback.
+    startThread();
+}
+
+AnalogEQAudioProcessor::~AnalogEQAudioProcessor()
+{
+    stopThread(2000);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout AnalogEQAudioProcessor::createParameterLayout()
@@ -970,13 +979,35 @@ float AnalogEQAudioProcessor::getSpectrumMagnitude(bool postEQ, int bin) const n
         .load(std::memory_order_relaxed);
 }
 
-void AnalogEQAudioProcessor::pushAnalyzerSamples(const juce::AudioBuffer<float>& postEQMono, int numSamples)
+void AnalogEQAudioProcessor::enqueueAnalyzerSamples(int numSamples)
 {
+    int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
+    const int numToWrite = analyzerQueue.prepareToWrite(
+        numSamples, start1, size1, start2, size2);
 
+    if (numToWrite <= 0)
+        return;
+
+    const auto copySegment = [this](int queueStart, int sourceStart, int count)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            queuedInputSamples[(size_t)(queueStart + i)] = analyzerInputBuffer.getSample(0, sourceStart + i);
+            queuedOutputSamples[(size_t)(queueStart + i)] = analyzerPostEQBuffer.getSample(0, sourceStart + i);
+        }
+    };
+
+    copySegment(start1, 0, size1);
+    copySegment(start2, size1, size2);
+    analyzerQueue.finishedWrite(numToWrite);
+}
+
+void AnalogEQAudioProcessor::processAnalyzerSamples(const float* input, const float* postEQ, int numSamples)
+{
     for (int sample = 0; sample < numSamples; ++sample)
     {
-        inputFifo[(size_t)analyzerWritePosition] = analyzerInputBuffer.getSample(0, sample);
-        outputFifo[(size_t)analyzerWritePosition] = postEQMono.getSample(0, sample);
+        inputFifo[(size_t)analyzerWritePosition] = input[sample];
+        outputFifo[(size_t)analyzerWritePosition] = postEQ[sample];
         analyzerWritePosition = (analyzerWritePosition + 1) % fftSize;
 
         if (++analyzerSamplesSinceFFT >= fftHopSize)
@@ -1009,6 +1040,33 @@ void AnalogEQAudioProcessor::pushAnalyzerSamples(const juce::AudioBuffer<float>&
                 outputSpectrum[(size_t)bin].store(juce::jmax(outputMagnitude, oldOutput * 0.78f),
                                                    std::memory_order_relaxed);
             }
+        }
+    }
+}
+
+void AnalogEQAudioProcessor::run()
+{
+    while (!threadShouldExit())
+    {
+        const int ready = analyzerQueue.getNumReady();
+        if (ready <= 0)
+        {
+            wait(10);
+            continue;
+        }
+
+        int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
+        const int numToRead = analyzerQueue.prepareToRead(
+            juce::jmin(ready, 4096), start1, size1, start2, size2);
+
+        if (numToRead > 0)
+        {
+            processAnalyzerSamples(queuedInputSamples.data() + start1,
+                                   queuedOutputSamples.data() + start1, size1);
+            if (size2 > 0)
+                processAnalyzerSamples(queuedInputSamples.data() + start2,
+                                       queuedOutputSamples.data() + start2, size2);
+            analyzerQueue.finishedRead(numToRead);
         }
     }
 }
@@ -1163,7 +1221,7 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
         const auto oldDb = outputMeterDb.load(std::memory_order_relaxed);
         outputMeterDb.store(juce::jmax(newDb, oldDb - 0.8f), std::memory_order_relaxed);
 
-        pushAnalyzerSamples(analyzerPostEQBuffer, numSamples);
+        enqueueAnalyzerSamples(numSamples);
     }
 }
 
