@@ -34,7 +34,10 @@ public:
     juce::AudioProcessorValueTreeState parameters;
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
+    static juce::StringArray getFactoryPresetCategories();
     static juce::StringArray getFactoryPresetNames();
+    static juce::StringArray getFactoryPresetNames(int categoryIndex);
+    static int getFactoryPresetIndexForCategoryOption(int categoryIndex, int optionIndex);
     static juce::String getFactoryPresetDescription(int presetIndex);
     static juce::StringArray getTuningOptions(int instrument, int stringCount);
     static int getTuningCount();
