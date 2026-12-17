@@ -47,6 +47,7 @@ private:
     EmberForgeLookAndFeel emberLookAndFeel; // Must outlive all child controls.
     AnalogEQAudioProcessor& processor;
     juce::Label brand, productName, footer, graphLegend;
+    juce::ToggleButton suggestEQToggle;
     juce::ComboBox presetSelector;
     juce::ComboBox instrumentSelector, stringCountSelector, tuningSelector;
     juce::Label tuningSetupLabel, tuningInfo;
@@ -66,6 +67,14 @@ private:
     std::array<std::unique_ptr<BandControls>, 7> bands;
 
     juce::Rectangle<float> graphBounds;
+    std::array<double, curvePoints> responseFrequenciesHz {};
+    std::array<double, curvePoints> responseDbCache {};
+    std::array<float, curvePoints> suggestedEqDb {};
+    std::array<float, 28> cachedEqParameterValues {};
+    double cachedEqSampleRate = 0.0;
+    bool eqResponseCacheValid = false;
+    bool suggestionAvailable = false;
+    int suggestionUpdateCounter = 0;
     int selectedBand = -1;
     int lastInstrument = -1;
     int lastStringChoice = -1;
@@ -75,6 +84,9 @@ private:
 
     void styleKnob(juce::Slider&);
     void refreshTuningSelector();
+    void updateEQResponseCacheIfNeeded();
+    float getCachedResponseAtFrequency(float frequency) const;
+    void updateSuggestedEQ();
     void timerCallback() override;
     float parameterValue(const juce::String& id) const;
     juce::Point<float> graphPointForBand(int band) const;
