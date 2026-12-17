@@ -53,8 +53,10 @@ private:
     juce::ToggleButton analogToggle;
     juce::Slider driveSlider, saturationSlider, outputSlider;
     juce::Label driveLabel, saturationLabel, outputLabel, presetLabel, presetStatus;
-    juce::TextButton savePresetButton { "SAVE PRESET" };
-    juce::TextButton loadPresetButton { "LOAD PRESET" };
+    juce::TextButton previousPresetButton { "<" };
+    juce::TextButton nextPresetButton { ">" };
+    juce::TextButton savePresetButton { "SAVE" };
+    juce::TextButton loadPresetButton { "LOAD" };
     std::unique_ptr<juce::FileChooser> fileChooser;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> analogAttachment;
