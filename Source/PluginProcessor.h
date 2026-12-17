@@ -1,7 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 
-class AnalogEQAudioProcessor final : public juce::AudioProcessor
+class AnalogEQAudioProcessor final : public juce::AudioProcessor, private juce::Thread
 {
 public:
     static constexpr int fftOrder = 11;
@@ -9,7 +9,7 @@ public:
     static constexpr int fftBins = fftSize / 2;
 
     AnalogEQAudioProcessor();
-    ~AnalogEQAudioProcessor() override = default;
+    ~AnalogEQAudioProcessor() override;
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -59,6 +59,8 @@ public:
     }
 
 private:
+    void run() override;
+
     using Filter = juce::dsp::IIR::Filter<float>;
     using Coefficients = juce::dsp::IIR::Coefficients<float>;
     using StereoFilter = juce::dsp::ProcessorDuplicator<Filter, Coefficients>;
@@ -93,7 +95,8 @@ private:
     juce::SmoothedValue<float> saturationSmoother;
     juce::SmoothedValue<float> outputGainSmoother;
     juce::SmoothedValue<float> analogBlendSmoother;
-    void pushAnalyzerSamples(const juce::AudioBuffer<float>& postEQMono, int numSamples);
+    void enqueueAnalyzerSamples(int numSamples);
+    void processAnalyzerSamples(const float* input, const float* postEQ, int numSamples);
 
     juce::dsp::FFT fft { fftOrder };
     juce::dsp::WindowingFunction<float> fftWindow {
@@ -101,6 +104,10 @@ private:
     };
     juce::AudioBuffer<float> analyzerInputBuffer;
     juce::AudioBuffer<float> analyzerPostEQBuffer;
+    static constexpr int analyzerQueueSize = 16384;
+    juce::AbstractFifo analyzerQueue { analyzerQueueSize };
+    std::array<float, analyzerQueueSize> queuedInputSamples {};
+    std::array<float, analyzerQueueSize> queuedOutputSamples {};
     std::array<float, fftSize> inputFifo {};
     std::array<float, fftSize> outputFifo {};
     std::array<float, fftSize * 2> fftInputData {};
