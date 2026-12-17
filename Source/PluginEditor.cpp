@@ -172,7 +172,7 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
     setResizeLimits(1100, 710, 1900, 1225);
     processor.setAnalysisEnabled(true);
 
-    brand.setText("MIKETHEGRIND AUDIO  /  ANALOG SERIES", juce::dontSendNotification);
+    brand.setText("MIKETHEGRIND AUDIO", juce::dontSendNotification);
     brand.setColour(juce::Label::textColourId, juce::Colour(0xffffb35c));
     brand.setFont(juce::Font(juce::FontOptions(14.0f).withStyle("Bold")));
     addAndMakeVisible(brand);
@@ -370,7 +370,7 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
         }
     };
 
-    for (auto* button : { &savePresetButton, &loadPresetButton })
+    for (auto* button : { &previousPresetButton, &nextPresetButton, &savePresetButton, &loadPresetButton })
     {
         button->setLookAndFeel(&emberLookAndFeel);
         button->setColour(juce::TextButton::buttonColourId, panel);
@@ -383,6 +383,22 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
     presetStatus.setColour(juce::Label::textColourId, muted);
     presetStatus.setFont(juce::Font(11.0f));
     addAndMakeVisible(presetStatus);
+
+    previousPresetButton.onClick = [this]
+    {
+        const int count = presetSelector.getNumItems();
+        const int current = presetSelector.getSelectedId();
+        if (count > 0)
+            presetSelector.setSelectedId(current <= 1 ? count : current - 1);
+    };
+
+    nextPresetButton.onClick = [this]
+    {
+        const int count = presetSelector.getNumItems();
+        const int current = presetSelector.getSelectedId();
+        if (count > 0)
+            presetSelector.setSelectedId(current >= count ? 1 : juce::jmax(1, current + 1));
+    };
 
     savePresetButton.onClick = [this]
     {
@@ -569,6 +585,19 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
     g.setColour(juce::Colour(0xffa66d3f));
     g.drawRoundedRectangle(shell, 15.0f, 1.3f);
 
+    // Original waveform wordmark icon.
+    juce::Path brandWave;
+    brandWave.startNewSubPath(28.0f, 43.0f);
+    brandWave.lineTo(38.0f, 43.0f);
+    brandWave.lineTo(44.0f, 27.0f);
+    brandWave.lineTo(51.0f, 56.0f);
+    brandWave.lineTo(58.0f, 34.0f);
+    brandWave.lineTo(65.0f, 43.0f);
+    brandWave.lineTo(73.0f, 43.0f);
+    g.setColour(juce::Colour(0xffffa33b));
+    g.strokePath(brandWave, juce::PathStrokeType(2.4f, juce::PathStrokeType::curved,
+                                                 juce::PathStrokeType::rounded));
+
     // Header divider and a narrow heat trace.
     g.setColour(juce::Colour(0xffffa13b).withAlpha(0.58f));
     g.drawLine(18.0f, 170.0f * h / 1000.0f, w - 18.0f, 170.0f * h / 1000.0f, 1.2f);
@@ -621,7 +650,7 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
             continue;
         auto card = bands[i]->title.getBounds().toFloat()
             .getUnion(bands[i]->enabled.getBounds().toFloat()).expanded(6.0f, 7.0f);
-        card.setBottom(juce::jmin(card.getBottom() + 285.0f * h / 1000.0f, h - 205.0f * h / 1000.0f));
+        card.setBottom(juce::jmin(card.getBottom() + 270.0f * h / 1000.0f, h - 205.0f * h / 1000.0f));
         g.setGradientFill(juce::ColourGradient(juce::Colour(0xff3b3028), card.getX(), card.getY(),
                                                juce::Colour(0xff101416), card.getRight(), card.getBottom(), false));
         g.fillRoundedRectangle(card, 8.0f);
@@ -835,15 +864,17 @@ void AnalogEQAudioProcessorEditor::resized()
         component.setBounds(px(x), py(y), px(width), py(height));
     };
 
-    set(brand, 34, 22, 355, 40);
+    set(brand, 82, 22, 290, 40);
     set(productName, 590, 12, 390, 48);
     set(footer, 500, 796, 360, 20);
 
     set(presetLabel, 34, 88, 135, 18);
-    set(presetSelector, 34, 108, 310, 36);
-    set(loadPresetButton, 352, 108, 88, 36);
-    set(savePresetButton, 446, 108, 92, 36);
-    set(presetStatus, 555, 108, 580, 36);
+    set(previousPresetButton, 34, 108, 28, 36);
+    set(presetSelector, 66, 108, 270, 36);
+    set(nextPresetButton, 340, 108, 28, 36);
+    set(loadPresetButton, 374, 108, 72, 36);
+    set(savePresetButton, 452, 108, 72, 36);
+    set(presetStatus, 540, 108, 590, 36);
 
     set(tuningSetupLabel, 45, 193, 165, 20);
     set(instrumentSelector, 45, 242, 165, 33);
