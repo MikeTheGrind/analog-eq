@@ -17,7 +17,7 @@ constexpr double maxFrequency = 20000.0;
 AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcessor& p)
     : AudioProcessorEditor(&p), processor(p)
 {
-    setSize(1280, 950);
+    // Do not trigger resized() until all dynamically allocated band controls exist.
     setWantsKeyboardFocus(false);
 
     brand.setText("MIKETHEGRIND AUDIO  /  ANALOG SERIES", juce::dontSendNotification);
@@ -242,6 +242,9 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
     };
 
     startTimerHz(30);
+
+    // All child components and band controls are now ready for layout.
+    setSize(1280, 950);
 }
 
 AnalogEQAudioProcessorEditor::~AnalogEQAudioProcessorEditor()
@@ -478,6 +481,10 @@ void AnalogEQAudioProcessorEditor::resized()
 
     for (int i = 0; i < 7; ++i)
     {
+        // The editor may receive an early resize before all band controls are constructed.
+        if (bands[(size_t)i] == nullptr)
+            continue;
+
         auto& b = *bands[(size_t)i];
         const int x = left + i * (width + gap);
         b.title.setBounds(x, 455, width, 22);
