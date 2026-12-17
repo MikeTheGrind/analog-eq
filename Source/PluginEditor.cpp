@@ -19,15 +19,18 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
 {
     // Do not trigger resized() until all dynamically allocated band controls exist.
     setWantsKeyboardFocus(false);
+    setResizable(true, true);
+    setResizeLimits(980, 728, 1800, 1336);
+    processor.setAnalysisEnabled(true);
 
     brand.setText("MIKETHEGRIND AUDIO  /  ANALOG SERIES", juce::dontSendNotification);
-    brand.setColour(juce::Label::textColourId, gold);
-    brand.setFont(juce::Font(juce::FontOptions(15.0f).withStyle("Bold")));
+    brand.setColour(juce::Label::textColourId, juce::Colour(0xffffb35c));
+    brand.setFont(juce::Font(juce::FontOptions(14.0f).withStyle("Bold")));
     addAndMakeVisible(brand);
 
     productName.setText("ANALOG EQ", juce::dontSendNotification);
     productName.setColour(juce::Label::textColourId, text);
-    productName.setFont(juce::Font(juce::FontOptions(38.0f).withStyle("Bold")));
+    productName.setFont(juce::Font(juce::FontOptions(34.0f).withStyle("Bold")));
     addAndMakeVisible(productName);
 
     graphLegend.setText("LIVE SPECTRUM", juce::dontSendNotification);
@@ -241,21 +244,22 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
         });
     };
 
-    startTimerHz(30);
+    startTimerHz(20);
 
-    // All child components and band controls are now ready for layout.
-    setSize(1280, 950);
+    // Compact default size; the editor remains freely resizable within safe limits.
+    setSize(1180, 876);
 }
 
 AnalogEQAudioProcessorEditor::~AnalogEQAudioProcessorEditor()
 {
     stopTimer();
+    processor.setAnalysisEnabled(false);
 }
 
 void AnalogEQAudioProcessorEditor::styleKnob(juce::Slider& slider)
 {
     slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-    slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 72, 18);
+    slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 64, 18);
     slider.setColour(juce::Slider::rotarySliderFillColourId, gold);
     slider.setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff394346));
     slider.setColour(juce::Slider::thumbColourId, text);
@@ -361,16 +365,81 @@ void AnalogEQAudioProcessorEditor::drawSpectrum(juce::Graphics& g, bool postEQ, 
 
 void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
 {
-    g.fillAll(background);
-    auto bounds = getLocalBounds().toFloat().reduced(8.0f);
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff1a2529), 0.0f, 0.0f,
-                                            background, 0.0f, (float)getHeight(), false));
-    g.fillRoundedRectangle(bounds, 16.0f);
-    g.setColour(juce::Colour(0xff465052));
-    g.drawRoundedRectangle(bounds, 16.0f, 1.0f);
+    const float w = (float) getWidth();
+    const float h = (float) getHeight();
 
-    g.setColour(juce::Colour(0xff070b0d));
+    // Original "EMBER FORGE" identity: forged charcoal, heat-treated steel and molten amber.
+    g.fillAll(juce::Colour(0xff07090a));
+    auto bounds = getLocalBounds().toFloat().reduced(7.0f);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff29231e), 0.0f, 0.0f,
+                                            juce::Colour(0xff090d0f), w, h, false));
+    g.fillRoundedRectangle(bounds, 14.0f);
+    g.setColour(juce::Colour(0xff8c5c32).withAlpha(0.65f));
+    g.drawRoundedRectangle(bounds, 14.0f, 1.2f);
+
+    // Restrained molten seams give the surface a recognisable signature without distracting from EQ.
+    juce::Path emberSeam;
+    emberSeam.startNewSubPath(8.0f, h * 0.80f);
+    emberSeam.lineTo(w * 0.035f, h * 0.77f);
+    emberSeam.lineTo(w * 0.055f, h * 0.82f);
+    emberSeam.lineTo(w * 0.080f, h * 0.78f);
+    emberSeam.lineTo(w * 0.105f, h * 0.83f);
+    emberSeam.lineTo(w * 0.132f, h * 0.79f);
+    g.setColour(juce::Colour(0xffff6a18).withAlpha(0.28f));
+    g.strokePath(emberSeam, juce::PathStrokeType(2.2f));
+
+    g.setColour(juce::Colour(0xffffa13c).withAlpha(0.22f));
+    g.drawLine(18.0f, h * 0.17f, w - 18.0f, h * 0.17f, 1.0f);
+    g.setColour(juce::Colour(0xff69472f).withAlpha(0.65f));
+    g.drawLine(18.0f, h * 0.445f, w - 18.0f, h * 0.445f, 1.0f);
+
+    // Per-band forged control bays, derived from the actual control layout.
+    for (size_t i = 0; i < bands.size(); ++i)
+    {
+        if (bands[i] == nullptr)
+            continue;
+
+        auto card = bands[i]->title.getBounds().toFloat().expanded(5.0f, 5.0f);
+        card.setBottom(juce::jmin(card.getBottom() + 255.0f * (h / 950.0f), h - 18.0f));
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff29231d), card.getX(), card.getY(),
+                                                juce::Colour(0xff101416), card.getRight(), card.getBottom(), false));
+        g.fillRoundedRectangle(card, 8.0f);
+        g.setColour(juce::Colour(0xff76502f).withAlpha(0.62f));
+        g.drawRoundedRectangle(card, 8.0f, 1.0f);
+        g.setColour(juce::Colour(0xffff9a35).withAlpha(0.25f));
+        g.drawLine(card.getX() + 9.0f, card.getY() + 26.0f,
+                   card.getRight() - 9.0f, card.getY() + 26.0f, 1.0f);
+        // Tiny engraved fasteners in each bay.
+        g.setColour(juce::Colour(0xffa17b55).withAlpha(0.58f));
+        g.fillEllipse(card.getX() + 5.0f, card.getY() + 5.0f, 3.0f, 3.0f);
+        g.fillEllipse(card.getRight() - 8.0f, card.getY() + 5.0f, 3.0f, 3.0f);
+    }
+
+    // Lower processing and preset sections receive their own metal insets.
+    auto analogCard = driveLabel.getBounds().getUnion(saturationLabel.getBounds())
+        .getUnion(outputLabel.getBounds()).toFloat().expanded(12.0f, 10.0f);
+    analogCard.setBottom(analogCard.getBottom() + 118.0f * (h / 950.0f));
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff251f1a), analogCard.getX(), analogCard.getY(),
+                                            juce::Colour(0xff0d1113), analogCard.getRight(), analogCard.getBottom(), false));
+    g.fillRoundedRectangle(analogCard, 10.0f);
+    g.setColour(juce::Colour(0xff86532c).withAlpha(0.72f));
+    g.drawRoundedRectangle(analogCard, 10.0f, 1.1f);
+
+    auto presetCard = presetLabel.getBounds().getUnion(presetSelector.getBounds())
+        .getUnion(loadPresetButton.getBounds()).getUnion(savePresetButton.getBounds())
+        .getUnion(presetStatus.getBounds()).toFloat().expanded(12.0f, 10.0f);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff25201b), presetCard.getX(), presetCard.getY(),
+                                            juce::Colour(0xff0d1113), presetCard.getRight(), presetCard.getBottom(), false));
+    g.fillRoundedRectangle(presetCard, 10.0f);
+    g.setColour(juce::Colour(0xff86532c).withAlpha(0.72f));
+    g.drawRoundedRectangle(presetCard, 10.0f, 1.1f);
+
+    // Spectrum well.
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff11191c), graphBounds.getX(), graphBounds.getY(),
+                                            juce::Colour(0xff050809), graphBounds.getRight(), graphBounds.getBottom(), false));
     g.fillRoundedRectangle(graphBounds, 8.0f);
+    g.setColour(juce::Colour(0xffb16b31).withAlpha(0.78f));
+    g.drawRoundedRectangle(graphBounds, 8.0f, 1.1f);
 
     // Logarithmic frequency grid and dB grid.
     const double frequencies[] { 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0,
@@ -432,7 +501,7 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
     fill.closeSubPath();
     g.fillPath(fill);
 
-    g.setColour(gold);
+    g.setColour(juce::Colour(0xffffa43a));
     g.strokePath(responsePath, juce::PathStrokeType(2.7f));
 
     // Draggable band handles.
@@ -464,60 +533,71 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
 
 void AnalogEQAudioProcessorEditor::resized()
 {
-    brand.setBounds(36, 18, 600, 24);
-    productName.setBounds(36, 47, 420, 52);
-    tuningSetupLabel.setBounds(500, 101, 715, 15);
-    instrumentSelector.setBounds(500, 118, 155, 27);
-    stringCountSelector.setBounds(663, 118, 105, 27);
-    tuningSelector.setBounds(776, 118, 439, 27);
-    tuningInfo.setBounds(500, 147, 715, 17);
+    // All geometry is defined on a 1280 x 950 design canvas and scaled to the host window.
+    // The minimum size keeps labels and rotary value fields readable on smaller displays.
+    const float sx = (float) getWidth() / 1280.0f;
+    const float sy = (float) getHeight() / 950.0f;
+    const auto px = [sx](float value) { return juce::roundToInt(value * sx); };
+    const auto py = [sy](float value) { return juce::roundToInt(value * sy); };
+    const auto set = [&](juce::Component& component, float x, float y, float width, float height)
+    {
+        component.setBounds(px(x), py(y), px(width), py(height));
+    };
 
-    graphLegend.setBounds(42, 158, 300, 20);
-    graphBounds = { 42.0f, 180.0f, (float)getWidth() - 84.0f, 250.0f };
+    set(brand, 36, 18, 600, 24);
+    set(productName, 36, 47, 420, 52);
+    set(tuningSetupLabel, 500, 101, 715, 15);
+    set(instrumentSelector, 500, 118, 155, 27);
+    set(stringCountSelector, 663, 118, 105, 27);
+    set(tuningSelector, 776, 118, 439, 27);
+    set(tuningInfo, 500, 147, 715, 17);
 
-    const int left = 28;
-    const int gap = 8;
+    set(graphLegend, 42, 158, 300, 20);
+    graphBounds = { 42.0f * sx, 180.0f * sy,
+                    (float) getWidth() - 84.0f * sx, 250.0f * sy };
+
+    const int left = px(28);
+    const int gap = px(8);
     const int width = (getWidth() - left * 2 - gap * 6) / 7;
 
     for (int i = 0; i < 7; ++i)
     {
-        // The editor may receive an early resize before all band controls are constructed.
         if (bands[(size_t)i] == nullptr)
             continue;
 
         auto& b = *bands[(size_t)i];
         const int x = left + i * (width + gap);
-        b.title.setBounds(x, 455, width, 22);
+        b.title.setBounds(x, py(455), width, py(22));
 
         if (i == 0 || i == 6)
         {
-            b.frequency.setBounds(x + (width - 100) / 2, 478, 100, 145);
+            b.frequency.setBounds(x + (width - px(100)) / 2, py(478), px(100), py(145));
             b.gain.setBounds(0, 0, 0, 0);
             b.q.setBounds(0, 0, 0, 0);
         }
         else
         {
-            const int small = (width - 8) / 2;
-            b.frequency.setBounds(x, 478, small, 142);
-            b.gain.setBounds(x + small + 8, 478, small, 142);
-            b.q.setBounds(x + (width - 100) / 2, 615, 100, 125);
+            const int small = (width - px(8)) / 2;
+            b.frequency.setBounds(x, py(478), small, py(142));
+            b.gain.setBounds(x + small + px(8), py(478), small, py(142));
+            b.q.setBounds(x + (width - px(100)) / 2, py(615), px(100), py(125));
         }
     }
 
-    driveLabel.setBounds(35, 758, 125, 20);
-    saturationLabel.setBounds(170, 758, 125, 20);
-    outputLabel.setBounds(305, 758, 125, 20);
-    driveSlider.setBounds(30, 777, 135, 120);
-    saturationSlider.setBounds(165, 777, 135, 120);
-    outputSlider.setBounds(300, 777, 135, 120);
-    analogToggle.setBounds(455, 815, 190, 30);
+    set(driveLabel, 35, 758, 125, 20);
+    set(saturationLabel, 170, 758, 125, 20);
+    set(outputLabel, 305, 758, 125, 20);
+    set(driveSlider, 30, 777, 135, 120);
+    set(saturationSlider, 165, 777, 135, 120);
+    set(outputSlider, 300, 777, 135, 120);
+    set(analogToggle, 455, 815, 190, 30);
 
-    presetLabel.setBounds(680, 752, 400, 22);
-    presetSelector.setBounds(680, 780, 260, 34);
-    loadPresetButton.setBounds(950, 780, 120, 34);
-    savePresetButton.setBounds(1080, 780, 155, 34);
-    presetStatus.setBounds(680, 824, 560, 34);
-    footer.setBounds(380, 915, 520, 22);
+    set(presetLabel, 680, 752, 400, 22);
+    set(presetSelector, 680, 780, 260, 34);
+    set(loadPresetButton, 950, 780, 120, 34);
+    set(savePresetButton, 1080, 780, 155, 34);
+    set(presetStatus, 680, 824, 560, 34);
+    set(footer, 380, 915, 520, 22);
 }
 
 void AnalogEQAudioProcessorEditor::mouseDown(const juce::MouseEvent& event)
