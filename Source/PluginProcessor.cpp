@@ -724,6 +724,66 @@ void AnalogEQAudioProcessor::calculateEQResponse(const double* frequenciesHz,
     }
 }
 
+float AnalogEQAudioProcessor::calculateBandGainForResponse(int band, double frequencyHz,
+                                                                       float targetCombinedDb) const
+{
+    if (band < 1 || band > 5)
+        return 0.0f;
+
+    const auto sr = getSampleRate();
+    if (sr <= 0.0)
+        return value(bandIDs[band] + "GAIN");
+
+    const auto bandID = bandIDs[band];
+    const auto frequency = juce::jlimit(10.0f, static_cast<float>(sr * 0.45),
+                                         value(bandID + "FREQ"));
+    const auto q = juce::jmax(0.05f, value(bandID + "Q"));
+    const auto safeHz = juce::jlimit(1.0, sr * 0.499, frequencyHz);
+
+    const auto responseForGain = [&](float gainDb)
+    {
+        const auto linearGain = juce::Decibels::decibelsToGain(gainDb);
+        std::array<float, 6> c {};
+        if (band == 1)
+            c = juce::dsp::IIR::ArrayCoefficients<float>::makeLowShelf(sr, frequency, q, linearGain);
+        else if (band == 5)
+            c = juce::dsp::IIR::ArrayCoefficients<float>::makeHighShelf(sr, frequency, q, linearGain);
+        else
+            c = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter(sr, frequency, q, linearGain);
+
+        const double a0 = juce::jmax(1.0e-12, (double)c[3]);
+        const double angle = -juce::MathConstants<double>::twoPi * safeHz / sr;
+        const std::complex<double> z(std::cos(angle), std::sin(angle));
+        const auto z2 = z * z;
+        const std::complex<double> numerator = ((double)c[0] / a0)
+            + ((double)c[1] / a0) * z + ((double)c[2] / a0) * z2;
+        const std::complex<double> denominator = 1.0
+            + ((double)c[4] / a0) * z + ((double)c[5] / a0) * z2;
+        return (float)(20.0 * std::log10(juce::jmax(std::abs(numerator / denominator), 1.0e-6)));
+    };
+
+    double combinedNow = 0.0;
+    calculateEQResponse(&safeHz, &combinedNow, 1);
+    const auto currentGain = value(bandID + "GAIN");
+    const auto otherBandsDb = combinedNow - responseForGain(currentGain);
+
+    // Invert the selected band's response so the dragged handle lands exactly on
+    // the composite EQ curve, even when neighbouring filters overlap.
+    float low = -18.0f;
+    float high = 18.0f;
+    for (int iteration = 0; iteration < 26; ++iteration)
+    {
+        const auto middle = (low + high) * 0.5f;
+        const auto combined = otherBandsDb + responseForGain(middle);
+        if (combined < targetCombinedDb)
+            low = middle;
+        else
+            high = middle;
+    }
+
+    return (low + high) * 0.5f;
+}
+
 float AnalogEQAudioProcessor::getSpectrumMagnitude(bool postEQ, int bin) const noexcept
 {
     if (bin < 0 || bin >= fftBins)
