@@ -522,8 +522,6 @@ AnalogEQAudioProcessor::AnalogEQAudioProcessor()
         responseBandEnabled[(size_t)i].store(true, std::memory_order_relaxed);
     }
 
-    // Run spectrum analysis away from the real-time audio callback.
-    startThread();
 }
 
 AnalogEQAudioProcessor::~AnalogEQAudioProcessor()
