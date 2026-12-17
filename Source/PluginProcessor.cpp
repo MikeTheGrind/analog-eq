@@ -765,7 +765,8 @@ float AnalogEQAudioProcessor::calculateBandGainForResponse(int band, double freq
     double combinedNow = 0.0;
     calculateEQResponse(&safeHz, &combinedNow, 1);
     const auto currentGain = value(bandID + "GAIN");
-    const auto otherBandsDb = combinedNow - responseForGain(currentGain);
+    const bool bandIsEnabled = value(bandID + "ON") >= 0.5f;
+    const auto otherBandsDb = combinedNow - (bandIsEnabled ? responseForGain(currentGain) : 0.0f);
 
     // Invert the selected band's response so the dragged handle lands exactly on
     // the composite EQ curve, even when neighbouring filters overlap.
