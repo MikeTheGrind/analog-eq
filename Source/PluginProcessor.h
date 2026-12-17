@@ -47,6 +47,7 @@ public:
 
     // Frequency response is calculated from the same JUCE filter designs used by the DSP chain.
     void calculateEQResponse(const double* frequenciesHz, double* responseDb, size_t numPoints) const;
+    float calculateBandGainForResponse(int band, double frequencyHz, float targetCombinedDb) const;
     float getSpectrumMagnitude(bool postEQ, int bin) const noexcept;
     double getAnalysisSampleRate() const noexcept { return getSampleRate(); }
     float getInputMeterDb() const noexcept { return inputMeterDb.load(std::memory_order_relaxed); }
