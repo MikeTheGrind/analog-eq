@@ -475,11 +475,12 @@ juce::Point<float> AnalogEQAudioProcessorEditor::graphPointForBand(int band) con
 {
     const auto frequency = parameterValue(ids[band] + "FREQ");
     // The Butterworth cutoff handles sit at their actual -3 dB response point.
-    const auto gain = (band == 0 || band == 6) ? -3.0f : parameterValue(ids[band] + "GAIN");
     const auto proportion = std::log(frequency / (float)minFrequency)
                           / std::log((float)(maxFrequency / minFrequency));
     const auto x = graphBounds.getX() + proportion * graphBounds.getWidth();
-    const auto y = graphYForDb(gain, graphBounds);
+    double combinedResponseDb = 0.0;
+    processor.calculateEQResponse(&frequency, &combinedResponseDb, 1);
+    const auto y = graphYForDb((float)combinedResponseDb, graphBounds);
     return { x, y };
 }
 
@@ -946,7 +947,12 @@ void AnalogEQAudioProcessorEditor::mouseDrag(const juce::MouseEvent& event)
 
     setParameterFromGesture(draggedFrequency, frequency);
     if (draggedGain != nullptr)
-        setParameterFromGesture(draggedGain, gainFromGraphY(event.position.y));
+    {
+        const auto desiredCurveDb = gainFromGraphY(event.position.y);
+        const auto correctedGain = processor.calculateBandGainForResponse(
+            selectedBand, frequency, desiredCurveDb);
+        setParameterFromGesture(draggedGain, correctedGain);
+    }
 
     repaint();
 }
