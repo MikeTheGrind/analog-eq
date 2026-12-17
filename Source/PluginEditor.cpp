@@ -742,7 +742,18 @@ void AnalogEQAudioProcessorEditor::drawSpectrum(juce::Graphics& g, bool postEQ, 
     }
 
     g.setColour(colour);
-    g.strokePath(spectrumPath, juce::PathStrokeType(postEQ ? 1.45f : 2.2f));
+    if (postEQ)
+    {
+        const float dashLengths[] { 4.0f, 3.0f };
+        juce::Path dashedSpectrum;
+        juce::PathStrokeType(1.65f).createDashedStroke(
+            dashedSpectrum, spectrumPath, dashLengths, 2);
+        g.fillPath(dashedSpectrum);
+    }
+    else
+    {
+        g.strokePath(spectrumPath, juce::PathStrokeType(2.2f));
+    }
 }
 
 void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
