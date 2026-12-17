@@ -225,6 +225,13 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
         b.title.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
         addAndMakeVisible(b.title);
 
+        b.enabled.setLookAndFeel(&emberLookAndFeel);
+        b.enabled.setButtonText("");
+        b.enabled.setTooltip("Enable or bypass this EQ band.");
+        addAndMakeVisible(b.enabled);
+        b.enabledAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+            processor.parameters, ids[i] + "ON", b.enabled);
+
         b.frequencyCaption.setText("FREQUENCY", juce::dontSendNotification);
         b.gainCaption.setText("GAIN", juce::dontSendNotification);
         b.qCaption.setText("Q / WIDTH", juce::dontSendNotification);
@@ -292,6 +299,9 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
     driveSlider.setNumDecimalPlacesToDisplay(1);
     saturationSlider.setNumDecimalPlacesToDisplay(1);
     outputSlider.setNumDecimalPlacesToDisplay(1);
+    driveSlider.setTextValueSuffix(" %");
+    saturationSlider.setTextValueSuffix(" %");
+    outputSlider.setTextValueSuffix(" dB");
     addAndMakeVisible(driveSlider);
     addAndMakeVisible(saturationSlider);
     addAndMakeVisible(outputSlider);
@@ -545,6 +555,11 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawFittedText("7-BAND EQUALIZER  /  ANALOG CHARACTER",
                      getLocalBounds().withTrimmedTop(58).withHeight(28),
                      juce::Justification::centred, 1);
+    g.setColour(juce::Colour(0xffffc17a));
+    g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
+    g.drawText("STRING COUNT", 45, 296, 165, 16, juce::Justification::centredLeft);
+    g.drawText("TUNING", 45, 372, 165, 16, juce::Justification::centredLeft);
+    g.drawText("FREQUENCY", 255, 458, 160, 18, juce::Justification::centredLeft);
 
     // Instrument bay on the left.
     const auto instrumentBay = juce::Rectangle<float>(26.0f * w / 1550.0f,
@@ -675,7 +690,7 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
         g.setColour(db == 0 ? juce::Colour(0xff657278) : juce::Colour(0xff293338));
         g.drawHorizontalLine((int)y, graphBounds.getX(), graphBounds.getRight());
         g.setColour(muted);
-        g.drawText((db > 0 ? "+" : "") + juce::String(db), (int)graphBounds.getX() - 42,
+        g.drawText(juce::String(db > 0 ? "+" : "") + juce::String(db), (int)graphBounds.getX() - 42,
                    (int)y - 7, 34, 14, juce::Justification::centredRight);
     }
 
@@ -790,7 +805,7 @@ void AnalogEQAudioProcessorEditor::resized()
 
     set(brand, 34, 22, 355, 40);
     set(productName, 590, 12, 390, 48);
-    set(footer, 555, 58, 470, 22);
+    set(footer, 500, 796, 360, 20);
 
     set(presetLabel, 34, 88, 135, 18);
     set(presetSelector, 34, 108, 310, 36);
@@ -820,7 +835,8 @@ void AnalogEQAudioProcessorEditor::resized()
 
         auto& b = *bands[(size_t)i];
         const int x = left + i * (bandWidth + gap);
-        b.title.setBounds(x, py(482), bandWidth, py(24));
+        b.title.setBounds(x + px(42), py(482), bandWidth - px(46), py(24));
+        b.enabled.setBounds(x + px(5), py(483), px(38), py(22));
 
         const int frequencyWidth = juce::jmin(px(132), bandWidth - px(18));
         const int frequencyX = x + (bandWidth - frequencyWidth) / 2;
@@ -844,14 +860,14 @@ void AnalogEQAudioProcessorEditor::resized()
         b.q.setBounds(x + px(37), py(750), bandWidth - px(49), py(30));
     }
 
-    set(driveLabel, 455, 805, 155, 22);
-    set(driveSlider, 438, 825, 190, 145);
-    set(saturationLabel, 660, 805, 170, 22);
-    set(saturationSlider, 650, 825, 190, 145);
-    set(analogToggle, 850, 816, 190, 32);
+    set(driveLabel, 455, 820, 155, 20);
+    set(driveSlider, 438, 837, 190, 132);
+    set(saturationLabel, 660, 820, 170, 20);
+    set(saturationSlider, 650, 837, 190, 132);
+    set(analogToggle, 850, 818, 190, 32);
 
-    set(outputLabel, 1210, 805, 160, 22);
-    set(outputSlider, 1195, 823, 190, 150);
+    set(outputLabel, 1210, 812, 160, 20);
+    set(outputSlider, 1195, 830, 190, 143);
 }
 
 void AnalogEQAudioProcessorEditor::mouseDown(const juce::MouseEvent& event)
