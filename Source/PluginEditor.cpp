@@ -198,8 +198,15 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
         suggestionUpdateCounter = 0;
         if (suggestEQToggle.getToggleState())
             updateSuggestedEQ();
+        suggestEQApplyButton.setEnabled(suggestionAvailable);
         repaint(graphBounds.toNearestInt());
     };
+
+    suggestEQApplyButton.setLookAndFeel(&emberLookAndFeel);
+    suggestEQApplyButton.setEnabled(false);
+    suggestEQApplyButton.setTooltip("Apply the suggested correction to the five gain-capable EQ bands. Filter cutoffs and Analog Character remain unchanged.");
+    addAndMakeVisible(suggestEQApplyButton);
+    suggestEQApplyButton.onClick = [this] { applySuggestedEQ(); };
 
     // Instrument, string-count and tuning selectors are serialized APVTS choices.
     tuningSetupLabel.setText("INSTRUMENT", juce::dontSendNotification);
@@ -358,33 +365,45 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
     outputAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
         processor.parameters, "OUTPUT", outputSlider);
 
-    presetLabel.setText("PRESET / PROFILE", juce::dontSendNotification);
+    presetLabel.setText("PRESET LIBRARY", juce::dontSendNotification);
     presetLabel.setColour(juce::Label::textColourId, gold);
     presetLabel.setFont(juce::Font(12.0f, juce::Font::bold));
     addAndMakeVisible(presetLabel);
 
-    const auto factoryNames = AnalogEQAudioProcessor::getFactoryPresetNames();
-    for (int i = 0; i < factoryNames.size(); ++i)
-        presetSelector.addItem(factoryNames[i], i + 1);
+    const auto factoryCategories = AnalogEQAudioProcessor::getFactoryPresetCategories();
+    for (int i = 0; i < factoryCategories.size(); ++i)
+        presetCategorySelector.addItem(factoryCategories[i], i + 1);
 
-    presetSelector.setSelectedId(1, juce::dontSendNotification);
+    presetCategorySelector.setSelectedId(5, juce::dontSendNotification); // Mix is a useful neutral starting group.
+    presetCategorySelector.setLookAndFeel(&emberLookAndFeel);
+    presetCategorySelector.setColour(juce::ComboBox::backgroundColourId, panel);
+    presetCategorySelector.setColour(juce::ComboBox::textColourId, text);
+    addAndMakeVisible(presetCategorySelector);
+
     presetSelector.setLookAndFeel(&emberLookAndFeel);
     presetSelector.setColour(juce::ComboBox::backgroundColourId, panel);
     presetSelector.setColour(juce::ComboBox::textColourId, text);
     addAndMakeVisible(presetSelector);
+    refreshFactoryPresetSelector();
+    const int initialPreset = AnalogEQAudioProcessor::getFactoryPresetIndexForCategoryOption(4, 0);
+    if (initialPreset >= 0)
+        presetSelector.setSelectedId(initialPreset + 1, juce::dontSendNotification);
+
+    presetCategorySelector.onChange = [this] { refreshFactoryPresetSelector(); };
     presetSelector.onChange = [this]
     {
         const auto selectedID = presetSelector.getSelectedId();
         if (selectedID > 0)
         {
-            processor.loadFactoryPreset(selectedID - 1);
+            const int presetIndex = selectedID - 1;
+            processor.loadFactoryPreset(presetIndex);
             presetStatus.setText("FACTORY: " + presetSelector.getText() + "  —  "
-                + AnalogEQAudioProcessor::getFactoryPresetDescription(selectedID - 1),
+                + AnalogEQAudioProcessor::getFactoryPresetDescription(presetIndex),
                 juce::dontSendNotification);
         }
     };
 
-    for (auto* button : { &previousPresetButton, &nextPresetButton, &savePresetButton, &loadPresetButton })
+    for (auto* button : { &previousPresetButton, &nextPresetButton, &savePresetButton, &loadPresetButton, &suggestEQApplyButton })
     {
         button->setLookAndFeel(&emberLookAndFeel);
         button->setColour(juce::TextButton::buttonColourId, panel);
@@ -401,17 +420,21 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
     previousPresetButton.onClick = [this]
     {
         const int count = presetSelector.getNumItems();
-        const int current = presetSelector.getSelectedId();
         if (count > 0)
-            presetSelector.setSelectedId(current <= 1 ? count : current - 1);
+        {
+            const int current = presetSelector.getSelectedItemIndex();
+            presetSelector.setSelectedItemIndex(current < 0 ? count - 1 : (current + count - 1) % count);
+        }
     };
 
     nextPresetButton.onClick = [this]
     {
         const int count = presetSelector.getNumItems();
-        const int current = presetSelector.getSelectedId();
         if (count > 0)
-            presetSelector.setSelectedId(current >= count ? 1 : juce::jmax(1, current + 1));
+        {
+            const int current = presetSelector.getSelectedItemIndex();
+            presetSelector.setSelectedItemIndex(current < 0 ? 0 : (current + 1) % count);
+        }
     };
 
     savePresetButton.onClick = [this]
@@ -500,6 +523,26 @@ float AnalogEQAudioProcessorEditor::graphYForDb(float db, const juce::Rectangle<
 {
     const auto clamped = juce::jlimit(-18.0f, 18.0f, db);
     return bounds.getBottom() - ((clamped + 18.0f) / 36.0f) * bounds.getHeight();
+}
+
+void AnalogEQAudioProcessorEditor::refreshFactoryPresetSelector()
+{
+    const int categoryIndex = presetCategorySelector.getSelectedId() - 1;
+    const auto presetNames = AnalogEQAudioProcessor::getFactoryPresetNames(categoryIndex);
+
+    presetSelector.clear(juce::dontSendNotification);
+    for (int option = 0; option < presetNames.size(); ++option)
+    {
+        const int globalIndex = AnalogEQAudioProcessor::getFactoryPresetIndexForCategoryOption(
+            categoryIndex, option);
+        if (globalIndex >= 0)
+            presetSelector.addItem(presetNames[option], globalIndex + 1);
+    }
+
+    presetSelector.setSelectedId(0, juce::dontSendNotification);
+    presetStatus.setText(juce::String(presetNames.size()) + " factory presets in "
+        + presetCategorySelector.getText() + " — choose a preset.",
+        juce::dontSendNotification);
 }
 
 void AnalogEQAudioProcessorEditor::updateEQResponseCacheIfNeeded()
@@ -1079,13 +1122,14 @@ void AnalogEQAudioProcessorEditor::resized()
     set(productName, 590, 12, 390, 48);
     set(footer, 500, 796, 360, 20);
 
-    set(presetLabel, 34, 88, 135, 18);
+    set(presetLabel, 34, 88, 180, 18);
     set(previousPresetButton, 34, 108, 28, 36);
-    set(presetSelector, 66, 108, 270, 36);
-    set(nextPresetButton, 340, 108, 28, 36);
-    set(loadPresetButton, 374, 108, 72, 36);
-    set(savePresetButton, 452, 108, 72, 36);
-    set(presetStatus, 540, 108, 590, 36);
+    set(presetCategorySelector, 66, 108, 150, 36);
+    set(presetSelector, 226, 108, 330, 36);
+    set(nextPresetButton, 560, 108, 28, 36);
+    set(loadPresetButton, 594, 108, 72, 36);
+    set(savePresetButton, 672, 108, 72, 36);
+    set(presetStatus, 760, 108, 570, 36);
 
     set(tuningSetupLabel, 45, 193, 165, 20);
     set(instrumentSelector, 45, 242, 165, 33);
@@ -1095,6 +1139,7 @@ void AnalogEQAudioProcessorEditor::resized()
 
     set(graphLegend, 247, 178, 360, 20);
     set(suggestEQToggle, 1168, 177, 174, 24);
+    set(suggestEQApplyButton, 1348, 175, 164, 28);
     graphBounds = { 270.0f * sx, 205.0f * sy,
                     1116.0f * sx, 245.0f * sy };
 
@@ -1277,6 +1322,76 @@ void AnalogEQAudioProcessorEditor::refreshTuningSelector()
     lastTuningChoice = selectedTuning;
 }
 
+float AnalogEQAudioProcessorEditor::getSuggestedCorrectionAtFrequency(float frequency) const
+{
+    if (!suggestionAvailable || frequency <= 0.0f)
+        return 0.0f;
+
+    const auto safeFrequency = juce::jlimit((float)minFrequency, (float)maxFrequency, frequency);
+    const auto proportion = std::log((double)safeFrequency / minFrequency)
+                          / std::log(maxFrequency / minFrequency);
+    const auto position = juce::jlimit(0.0, (double)(curvePoints - 1),
+                                       proportion * (curvePoints - 1));
+    const auto lower = (int)std::floor(position);
+    const auto upper = juce::jmin(lower + 1, curvePoints - 1);
+    const auto blend = (float)(position - lower);
+    return suggestedEqDb[(size_t)lower]
+         + (suggestedEqDb[(size_t)upper] - suggestedEqDb[(size_t)lower]) * blend;
+}
+
+void AnalogEQAudioProcessorEditor::applySuggestedEQ()
+{
+    if (!suggestEQToggle.getToggleState())
+        return;
+
+    updateSuggestedEQ();
+    suggestEQApplyButton.setEnabled(suggestionAvailable);
+    if (!suggestionAvailable)
+    {
+        presetStatus.setText("Play audio to capture an input spectrum before applying the suggestion.",
+                             juce::dontSendNotification);
+        return;
+    }
+
+    updateEQResponseCacheIfNeeded();
+    int appliedBands = 0;
+
+    // Apply the correction sequentially so each following band is solved against the
+    // already-updated composite response rather than the previous EQ state.
+    for (int band = 1; band <= 5; ++band)
+    {
+        const auto bandID = ids[band];
+        const auto frequency = parameterValue(bandID + "FREQ");
+        const auto correction = getSuggestedCorrectionAtFrequency(frequency);
+
+        // Avoid enabling a band for an imperceptibly small recommendation.
+        if (std::abs(correction) < 0.35f)
+            continue;
+
+        const double frequencyHz = static_cast<double>(frequency);
+        double currentCombinedDb = 0.0;
+        processor.calculateEQResponse(&frequencyHz, &currentCombinedDb, 1);
+
+        const auto targetCombinedDb = static_cast<float>(currentCombinedDb) + correction;
+        const auto correctedGain = processor.calculateBandGainForResponse(
+            band, frequencyHz, targetCombinedDb);
+
+        setParameterFromControl(processor.parameters.getParameter(bandID + "GAIN"), correctedGain);
+        if (parameterValue(bandID + "ON") < 0.5f)
+            setParameterFromControl(processor.parameters.getParameter(bandID + "ON"), 1.0f);
+
+        updateEQResponseCacheIfNeeded();
+        ++appliedBands;
+    }
+
+    updateEQResponseCacheIfNeeded();
+    presetStatus.setText(appliedBands > 0
+        ? "EQ suggestion applied to " + juce::String(appliedBands) + " tone bands. Review by ear."
+        : "The current suggestion is very subtle; no band needed a change.",
+        juce::dontSendNotification);
+    repaint(graphBounds.toNearestInt());
+}
+
 void AnalogEQAudioProcessorEditor::timerCallback()
 {
     const int instrument = juce::roundToInt(parameterValue("INSTRUMENT"));
@@ -1294,6 +1409,7 @@ void AnalogEQAudioProcessorEditor::timerCallback()
         suggestionUpdateCounter = 0;
         updateSuggestedEQ();
     }
+    suggestEQApplyButton.setEnabled(suggestEQToggle.getToggleState() && suggestionAvailable);
 
     // The live analyser occupies only the graph region; do not repaint the full chassis 20 times per second.
     if (graphBounds.isEmpty())
