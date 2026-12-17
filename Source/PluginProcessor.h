@@ -56,6 +56,15 @@ public:
     void setAnalysisEnabled(bool enabled) noexcept
     {
         analysisEnabled.store(enabled, std::memory_order_relaxed);
+        if (enabled)
+        {
+            if (!isThreadRunning())
+                startThread();
+        }
+        else if (isThreadRunning())
+        {
+            stopThread(1000);
+        }
     }
 
 private:
