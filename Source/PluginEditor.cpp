@@ -494,8 +494,9 @@ juce::Point<float> AnalogEQAudioProcessorEditor::graphPointForBand(int band) con
     const auto proportion = std::log(frequency / (float)minFrequency)
                           / std::log((float)(maxFrequency / minFrequency));
     const auto x = graphBounds.getX() + proportion * graphBounds.getWidth();
+    const double frequencyHz = static_cast<double>(frequency);
     double combinedResponseDb = 0.0;
-    processor.calculateEQResponse(&frequency, &combinedResponseDb, 1);
+    processor.calculateEQResponse(&frequencyHz, &combinedResponseDb, 1);
     const auto y = graphYForDb((float)combinedResponseDb, graphBounds);
     return { x, y };
 }
