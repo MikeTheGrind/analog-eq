@@ -49,6 +49,8 @@ public:
     void calculateEQResponse(const double* frequenciesHz, double* responseDb, size_t numPoints) const;
     float getSpectrumMagnitude(bool postEQ, int bin) const noexcept;
     double getAnalysisSampleRate() const noexcept { return getSampleRate(); }
+    float getInputMeterDb() const noexcept { return inputMeterDb.load(std::memory_order_relaxed); }
+    float getOutputMeterDb() const noexcept { return outputMeterDb.load(std::memory_order_relaxed); }
     void setAnalysisEnabled(bool enabled) noexcept
     {
         analysisEnabled.store(enabled, std::memory_order_relaxed);
@@ -76,6 +78,8 @@ private:
     std::array<std::atomic<bool>, 7> responseBandEnabled {};
     bool filterParametersInitialised = false; // Audio-thread owned.
     std::atomic<bool> analysisEnabled { false };
+    std::atomic<float> inputMeterDb { -60.0f };
+    std::atomic<float> outputMeterDb { -60.0f };
     juce::dsp::ProcessSpec spec {};
     void updateFilters();
     float value(const juce::String& parameterID) const;
