@@ -2,9 +2,9 @@
 
 namespace
 {
-const juce::Colour background(0xff080d0f);
-const juce::Colour panel(0xff121a1d);
-const juce::Colour gold(0xffffb83f);
+const juce::Colour background(0xff080b0c);
+const juce::Colour panel(0xff191715);
+const juce::Colour gold(0xffff9a35);
 const juce::Colour text(0xffe6e2d9);
 const juce::Colour muted(0xff849094);
 const juce::Colour inputSpectrumColour(0xff6d98a0);
@@ -417,7 +417,8 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
 
     // Lower processing and preset sections receive their own metal insets.
     auto analogCard = driveLabel.getBounds().getUnion(saturationLabel.getBounds())
-        .getUnion(outputLabel.getBounds()).toFloat().expanded(12.0f, 10.0f);
+        .getUnion(outputLabel.getBounds()).getUnion(analogToggle.getBounds())
+        .toFloat().expanded(12.0f, 10.0f);
     analogCard.setBottom(analogCard.getBottom() + 118.0f * (h / 950.0f));
     g.setGradientFill(juce::ColourGradient(juce::Colour(0xff251f1a), analogCard.getX(), analogCard.getY(),
                                             juce::Colour(0xff0d1113), analogCard.getRight(), analogCard.getBottom(), false));
