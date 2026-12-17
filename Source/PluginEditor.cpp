@@ -619,7 +619,8 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
     {
         if (bands[i] == nullptr)
             continue;
-        auto card = bands[i]->title.getBounds().toFloat().expanded(6.0f, 7.0f);
+        auto card = bands[i]->title.getBounds().toFloat()
+            .getUnion(bands[i]->enabled.getBounds().toFloat()).expanded(6.0f, 7.0f);
         card.setBottom(juce::jmin(card.getBottom() + 285.0f * h / 1000.0f, h - 205.0f * h / 1000.0f));
         g.setGradientFill(juce::ColourGradient(juce::Colour(0xff3b3028), card.getX(), card.getY(),
                                                juce::Colour(0xff101416), card.getRight(), card.getBottom(), false));
