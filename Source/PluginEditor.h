@@ -12,6 +12,8 @@ public:
                       juce::ComboBox&) override;
     void drawButtonBackground(juce::Graphics&, juce::Button&, const juce::Colour&,
                               bool isMouseOverButton, bool isButtonDown) override;
+    void drawToggleButton(juce::Graphics&, juce::ToggleButton&,
+                          bool isMouseOverButton, bool isButtonDown) override;
 };
 
 class AnalogEQAudioProcessorEditor final : public juce::AudioProcessorEditor,
@@ -34,7 +36,7 @@ private:
     struct BandControls
     {
         juce::Slider frequency, gain, q;
-        juce::Label title;
+        juce::Label title, frequencyCaption, gainCaption, qCaption;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> frequencyAttachment;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gainAttachment;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> qAttachment;
