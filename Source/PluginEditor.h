@@ -36,10 +36,12 @@ private:
     struct BandControls
     {
         juce::Slider frequency, gain, q;
+        juce::ToggleButton enabled;
         juce::Label title, frequencyCaption, gainCaption, qCaption;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> frequencyAttachment;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gainAttachment;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> qAttachment;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> enabledAttachment;
     };
 
     EmberForgeLookAndFeel emberLookAndFeel; // Must outlive all child controls.
