@@ -1,10 +1,11 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include <complex>
 
 namespace
 {
 const juce::StringArray bandIDs { "HPF", "LOW", "LOWMID", "MID", "HIGHMID", "HIGH", "LPF" };
-constexpr int fftHopSize = AnalogEQAudioProcessor::fftSize / 2;
+constexpr int fftHopSize = AnalogEQAudioProcessor::fftSize;
 
 struct FactoryPreset
 {
@@ -333,6 +334,16 @@ AnalogEQAudioProcessor::AnalogEQAudioProcessor()
         sample.store(0.0f, std::memory_order_relaxed);
     for (auto& sample : outputSpectrum)
         sample.store(0.0f, std::memory_order_relaxed);
+
+    for (int i = 0; i < bandIDs.size(); ++i)
+    {
+        auto& refs = filterParameters[(size_t)i];
+        refs.frequency = parameters.getRawParameterValue(bandIDs[i] + "FREQ");
+        refs.gain = parameters.getRawParameterValue(bandIDs[i] + "GAIN");
+        refs.q = parameters.getRawParameterValue(bandIDs[i] + "Q");
+        refs.enabled = parameters.getRawParameterValue(bandIDs[i] + "ON");
+        responseBandEnabled[(size_t)i].store(true, std::memory_order_relaxed);
+    }
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout AnalogEQAudioProcessor::createParameterLayout()
@@ -540,7 +551,8 @@ void AnalogEQAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     const auto oversampledRate = sampleRate * (double)saturatorOversampling->getOversamplingFactor();
     driveSmoother.reset(oversampledRate, 0.025);
     saturationSmoother.reset(oversampledRate, 0.025);
-    outputGainSmoother.reset(oversampledRate, 0.020);
+    // Output gain is also used when the nonlinear stage is bypassed, so smooth at base rate.
+    outputGainSmoother.reset(sampleRate, 0.020);
     analogBlendSmoother.reset(oversampledRate, 0.020);
     driveSmoother.setCurrentAndTargetValue(value("DRIVE"));
     saturationSmoother.setCurrentAndTargetValue(value("SATURATION"));
@@ -576,19 +588,65 @@ void AnalogEQAudioProcessor::updateFilters()
     {
         return juce::jlimit(10.0f, maxFrequency, frequency);
     };
+    const auto read = [](const std::atomic<float>* parameter, float fallback)
+    {
+        return parameter != nullptr ? parameter->load(std::memory_order_relaxed) : fallback;
+    };
 
-    *filters[0].state = *Coefficients::makeHighPass(sr, safeFrequency(value("HPFFREQ")), 0.707f);
-    *filters[1].state = *Coefficients::makeLowShelf(sr, safeFrequency(value("LOWFREQ")), value("LOWQ"),
-        juce::Decibels::decibelsToGain(value("LOWGAIN")));
-    *filters[2].state = *Coefficients::makePeakFilter(sr, safeFrequency(value("LOWMIDFREQ")), value("LOWMIDQ"),
-        juce::Decibels::decibelsToGain(value("LOWMIDGAIN")));
-    *filters[3].state = *Coefficients::makePeakFilter(sr, safeFrequency(value("MIDFREQ")), value("MIDQ"),
-        juce::Decibels::decibelsToGain(value("MIDGAIN")));
-    *filters[4].state = *Coefficients::makePeakFilter(sr, safeFrequency(value("HIGHMIDFREQ")), value("HIGHMIDQ"),
-        juce::Decibels::decibelsToGain(value("HIGHMIDGAIN")));
-    *filters[5].state = *Coefficients::makeHighShelf(sr, safeFrequency(value("HIGHFREQ")), value("HIGHQ"),
-        juce::Decibels::decibelsToGain(value("HIGHGAIN")));
-    *filters[6].state = *Coefficients::makeLowPass(sr, safeFrequency(value("LPFFREQ")), 0.707f);
+    for (size_t i = 0; i < filterParameters.size(); ++i)
+    {
+        auto& refs = filterParameters[i];
+        const float frequency = safeFrequency(read(refs.frequency, 1000.0f));
+        const float gain = read(refs.gain, 0.0f);
+        const float q = juce::jmax(0.05f, read(refs.q, 0.707f));
+        const bool enabled = read(refs.enabled, 1.0f) >= 0.5f;
+
+        const bool changed = !filterParametersInitialised
+            || frequency != refs.lastFrequency || gain != refs.lastGain || q != refs.lastQ;
+
+        responseBandEnabled[i].store(enabled, std::memory_order_relaxed);
+
+        if (!changed)
+            continue;
+
+        std::array<float, 6> coefficients {};
+        switch (i)
+        {
+            case 0:
+                coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass(sr, frequency, 0.707f);
+                break;
+            case 1:
+                coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowShelf(
+                    sr, frequency, q, juce::Decibels::decibelsToGain(gain));
+                break;
+            case 2:
+            case 3:
+            case 4:
+                coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter(
+                    sr, frequency, q, juce::Decibels::decibelsToGain(gain));
+                break;
+            case 5:
+                coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeHighShelf(
+                    sr, frequency, q, juce::Decibels::decibelsToGain(gain));
+                break;
+            case 6:
+                coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(sr, frequency, 0.707f);
+                break;
+            default:
+                break;
+        }
+
+        // Assign into the already allocated coefficient state; never allocate in processBlock().
+        *filters[i].state = coefficients;
+        for (size_t coefficient = 0; coefficient < coefficients.size(); ++coefficient)
+            responseCoefficients[i][coefficient].store(coefficients[coefficient], std::memory_order_relaxed);
+
+        refs.lastFrequency = frequency;
+        refs.lastGain = gain;
+        refs.lastQ = q;
+    }
+
+    filterParametersInitialised = true;
 }
 
 void AnalogEQAudioProcessor::calculateEQResponse(const double* frequenciesHz,
@@ -603,45 +661,30 @@ void AnalogEQAudioProcessor::calculateEQResponse(const double* frequenciesHz,
     if (sr <= 0.0)
         return;
 
-    const auto maxFrequency = static_cast<float>(sr * 0.45);
-    const auto safeFrequency = [maxFrequency](float frequency)
+    constexpr double twoPi = juce::MathConstants<double>::twoPi;
+    for (size_t band = 0; band < responseCoefficients.size(); ++band)
     {
-        return juce::jlimit(10.0f, maxFrequency, frequency);
-    };
+        if (!responseBandEnabled[band].load(std::memory_order_relaxed))
+            continue;
 
-    auto addResponse = [&](const Coefficients::Ptr& coefficients, bool enabled)
-    {
-        if (!enabled || coefficients == nullptr)
-            return;
+        const auto b0 = (double) responseCoefficients[band][0].load(std::memory_order_relaxed);
+        const auto b1 = (double) responseCoefficients[band][1].load(std::memory_order_relaxed);
+        const auto b2 = (double) responseCoefficients[band][2].load(std::memory_order_relaxed);
+        const auto a1 = (double) responseCoefficients[band][4].load(std::memory_order_relaxed);
+        const auto a2 = (double) responseCoefficients[band][5].load(std::memory_order_relaxed);
 
-        for (size_t i = 0; i < numPoints; ++i)
+        for (size_t point = 0; point < numPoints; ++point)
         {
-            const auto magnitude = coefficients->getMagnitudeForFrequency(
-                juce::jlimit(1.0, sr * 0.499, frequenciesHz[i]), sr);
-            responseDb[i] += juce::Decibels::gainToDecibels(
-                static_cast<float>(magnitude), -120.0f);
+            const auto frequency = juce::jlimit(1.0, sr * 0.499, frequenciesHz[point]);
+            const auto angle = -twoPi * frequency / sr;
+            const std::complex<double> z(std::cos(angle), std::sin(angle));
+            const auto z2 = z * z;
+            const std::complex<double> numerator = b0 + b1 * z + b2 * z2;
+            const std::complex<double> denominator = 1.0 + a1 * z + a2 * z2;
+            const auto magnitude = std::abs(numerator / denominator);
+            responseDb[point] += 20.0 * std::log10(juce::jmax(magnitude, 1.0e-6));
         }
-    };
-
-    addResponse(Coefficients::makeHighPass(sr, safeFrequency(value("HPFFREQ")), 0.707f),
-                value("HPFON") >= 0.5f);
-    addResponse(Coefficients::makeLowShelf(sr, safeFrequency(value("LOWFREQ")), value("LOWQ"),
-                    juce::Decibels::decibelsToGain(value("LOWGAIN"))),
-                value("LOWON") >= 0.5f);
-    addResponse(Coefficients::makePeakFilter(sr, safeFrequency(value("LOWMIDFREQ")), value("LOWMIDQ"),
-                    juce::Decibels::decibelsToGain(value("LOWMIDGAIN"))),
-                value("LOWMIDON") >= 0.5f);
-    addResponse(Coefficients::makePeakFilter(sr, safeFrequency(value("MIDFREQ")), value("MIDQ"),
-                    juce::Decibels::decibelsToGain(value("MIDGAIN"))),
-                value("MIDON") >= 0.5f);
-    addResponse(Coefficients::makePeakFilter(sr, safeFrequency(value("HIGHMIDFREQ")), value("HIGHMIDQ"),
-                    juce::Decibels::decibelsToGain(value("HIGHMIDGAIN"))),
-                value("HIGHMIDON") >= 0.5f);
-    addResponse(Coefficients::makeHighShelf(sr, safeFrequency(value("HIGHFREQ")), value("HIGHQ"),
-                    juce::Decibels::decibelsToGain(value("HIGHGAIN"))),
-                value("HIGHON") >= 0.5f);
-    addResponse(Coefficients::makeLowPass(sr, safeFrequency(value("LPFFREQ")), 0.707f),
-                value("LPFON") >= 0.5f);
+    }
 }
 
 float AnalogEQAudioProcessor::getSpectrumMagnitude(bool postEQ, int bin) const noexcept
@@ -704,7 +747,8 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
 
     const int numSamples = buffer.getNumSamples();
     const int inputChannels = juce::jmax(1, getTotalNumInputChannels());
-    const bool canAnalyze = numSamples <= analyzerInputBuffer.getNumSamples();
+    const bool canAnalyze = analysisEnabled.load(std::memory_order_relaxed)
+                         && numSamples <= analyzerInputBuffer.getNumSamples();
 
     if (canAnalyze)
     {
@@ -722,7 +766,8 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
 
     for (size_t i = 0; i < filters.size(); ++i)
     {
-        if (value(bandIDs[(int)i] + "ON") >= 0.5f)
+        if (filterParameters[i].enabled != nullptr
+            && filterParameters[i].enabled->load(std::memory_order_relaxed) >= 0.5f)
         {
             juce::dsp::ProcessContextReplacing<float> context(block);
             filters[i].process(context);
@@ -746,59 +791,83 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
         }
     }
 
-    // The analog stage is processed at 2x sample rate to reduce nonlinear aliasing.
+    // The output gain remains active independently. The nonlinear 2x stage is bypassed
+    // entirely when Analog Character is off, avoiding needless interpolation and filtering.
     driveSmoother.setTargetValue(value("DRIVE"));
     saturationSmoother.setTargetValue(value("SATURATION"));
     outputGainSmoother.setTargetValue(juce::Decibels::decibelsToGain(value("OUTPUT")));
     analogBlendSmoother.setTargetValue(value("ANALOG") >= 0.5f ? 1.0f : 0.0f);
 
-    juce::dsp::AudioBlock<const float> inputBlock(buffer);
-    auto oversampledBlock = saturatorOversampling->processSamplesUp(inputBlock);
+    const bool needsAnalogStage = analogBlendSmoother.isSmoothing()
+                               || analogBlendSmoother.getTargetValue() > 0.0001f;
 
-    for (size_t sample = 0; sample < oversampledBlock.getNumSamples(); ++sample)
+    if (!needsAnalogStage)
     {
-        // Advance each smoother once per audio frame so left and right channels
-        // always receive identical gain and saturation values.
-        const float drivePercent = driveSmoother.getNextValue();
-        const float saturation = juce::jlimit(0.0f, 1.0f, saturationSmoother.getNextValue() * 0.01f);
-        const float analogBlend = analogBlendSmoother.getNextValue();
-        const float outputGain = outputGainSmoother.getNextValue();
-
-        const float driveDb = drivePercent * 0.18f; // 0..18 dB of preamp drive.
-        const float driveGain = juce::Decibels::decibelsToGain(driveDb);
-        const float makeup = juce::Decibels::decibelsToGain(-driveDb * 0.35f);
-        const float curve = 1.0f + saturation * 5.0f;
-        const float bias = saturation * 0.10f;
-        const float biasTanh = std::tanh(bias * curve);
-        const float slope = juce::jmax(0.001f, curve * (1.0f - biasTanh * biasTanh));
-        const float asymmetryMix = saturation * 0.25f;
-
-        for (size_t channel = 0; channel < oversampledBlock.getNumChannels(); ++channel)
+        if (outputGainSmoother.isSmoothing())
         {
-            auto* samples = oversampledBlock.getChannelPointer(channel);
-            const float dry = samples[sample];
-            float wet = dry * driveGain;
-
-            if (saturation > 0.0001f)
+            for (int sample = 0; sample < numSamples; ++sample)
             {
-                // A normalized soft-knee curve keeps low-level gain stable while increasing
-                // harmonic density as Saturation rises. A small bias adds controllable even harmonics.
-                const float symmetric = std::tanh(wet * curve) / curve;
-                const float asymmetric = (std::tanh((wet + bias) * curve) - biasTanh) / slope;
-                const float shaped = symmetric * (1.0f - asymmetryMix) + asymmetric * asymmetryMix;
-                wet += (shaped - wet) * saturation;
+                const float gain = outputGainSmoother.getNextValue();
+                for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+                    buffer.setSample(channel, sample, buffer.getSample(channel, sample) * gain);
             }
-
-            // Partial automatic makeup compensates some of the preamp gain without removing
-            // the natural increase in density and loudness.
-            wet *= makeup;
-            const float analogOutput = dry + (wet - dry) * analogBlend;
-            samples[sample] = analogOutput * outputGain;
+        }
+        else
+        {
+            const float gain = outputGainSmoother.getCurrentValue();
+            if (std::abs(gain - 1.0f) > 1.0e-6f)
+                buffer.applyGain(gain);
         }
     }
+    else
+    {
+        juce::dsp::AudioBlock<const float> inputBlock(buffer);
+        auto oversampledBlock = saturatorOversampling->processSamplesUp(inputBlock);
+        const auto oversamplingFactor = saturatorOversampling->getOversamplingFactor();
+        float frameOutputGain = outputGainSmoother.getCurrentValue();
 
-    juce::dsp::AudioBlock<float> outputBlock(buffer);
-    saturatorOversampling->processSamplesDown(outputBlock);
+        for (size_t sample = 0; sample < oversampledBlock.getNumSamples(); ++sample)
+        {
+            // Advance the output smoother once per original-rate frame, not once per oversampled sample.
+            if (sample % oversamplingFactor == 0)
+                frameOutputGain = outputGainSmoother.getNextValue();
+
+            const float drivePercent = driveSmoother.getNextValue();
+            const float saturation = juce::jlimit(0.0f, 1.0f, saturationSmoother.getNextValue() * 0.01f);
+            const float analogBlend = analogBlendSmoother.getNextValue();
+
+            const float driveDb = drivePercent * 0.18f;
+            const float driveGain = juce::Decibels::decibelsToGain(driveDb);
+            const float makeup = juce::Decibels::decibelsToGain(-driveDb * 0.35f);
+            const float curve = 1.0f + saturation * 5.0f;
+            const float bias = saturation * 0.10f;
+            const float biasTanh = std::tanh(bias * curve);
+            const float slope = juce::jmax(0.001f, curve * (1.0f - biasTanh * biasTanh));
+            const float asymmetryMix = saturation * 0.25f;
+
+            for (size_t channel = 0; channel < oversampledBlock.getNumChannels(); ++channel)
+            {
+                auto* samples = oversampledBlock.getChannelPointer(channel);
+                const float dry = samples[sample];
+                float wet = dry * driveGain;
+
+                if (saturation > 0.0001f)
+                {
+                    const float symmetric = std::tanh(wet * curve) / curve;
+                    const float asymmetric = (std::tanh((wet + bias) * curve) - biasTanh) / slope;
+                    const float shaped = symmetric * (1.0f - asymmetryMix) + asymmetric * asymmetryMix;
+                    wet += (shaped - wet) * saturation;
+                }
+
+                wet *= makeup;
+                const float analogOutput = dry + (wet - dry) * analogBlend;
+                samples[sample] = analogOutput * frameOutputGain;
+            }
+        }
+
+        juce::dsp::AudioBlock<float> outputBlock(buffer);
+        saturatorOversampling->processSamplesDown(outputBlock);
+    }
 
     if (canAnalyze)
         pushAnalyzerSamples(analyzerPostEQBuffer, numSamples);
