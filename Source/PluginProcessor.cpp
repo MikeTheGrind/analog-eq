@@ -979,9 +979,13 @@ float AnalogEQAudioProcessor::getSpectrumMagnitude(bool postEQ, int bin) const n
 
 void AnalogEQAudioProcessor::enqueueAnalyzerSamples(int numSamples)
 {
+    const int requestedWrite = juce::jmin(numSamples, analyzerQueue.getFreeSpace());
+    if (requestedWrite <= 0)
+        return;
+
     int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
-    const int numToWrite = analyzerQueue.prepareToWrite(
-        numSamples, start1, size1, start2, size2);
+    analyzerQueue.prepareToWrite(requestedWrite, start1, size1, start2, size2);
+    const int numToWrite = size1 + size2;
 
     if (numToWrite <= 0)
         return;
@@ -1054,8 +1058,9 @@ void AnalogEQAudioProcessor::run()
         }
 
         int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
-        const int numToRead = analyzerQueue.prepareToRead(
-            juce::jmin(ready, 4096), start1, size1, start2, size2);
+        const int requestedRead = juce::jmin(ready, 4096);
+        analyzerQueue.prepareToRead(requestedRead, start1, size1, start2, size2);
+        const int numToRead = size1 + size2;
 
         if (numToRead > 0)
         {
