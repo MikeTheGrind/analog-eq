@@ -522,7 +522,7 @@ void AnalogEQAudioProcessorEditor::updateEQResponseCacheIfNeeded()
     if (!changed)
         return;
 
-    constexpr double logFrequencyRange = std::log(maxFrequency / minFrequency);
+    const double logFrequencyRange = std::log(maxFrequency / minFrequency);
     for (int point = 0; point < curvePoints; ++point)
     {
         const auto proportion = (double)point / (curvePoints - 1);
@@ -572,7 +572,7 @@ void AnalogEQAudioProcessorEditor::updateSuggestedEQ()
     std::array<float, curvePoints> smoothedDb {};
     std::array<float, curvePoints> residualDb {};
 
-    constexpr double logFrequencyRange = std::log(maxFrequency / minFrequency);
+    const double logFrequencyRange = std::log(maxFrequency / minFrequency);
     for (int point = 0; point < curvePoints; ++point)
     {
         const auto proportion = (double)point / (curvePoints - 1);
@@ -666,7 +666,6 @@ juce::Point<float> AnalogEQAudioProcessorEditor::graphPointForBand(int band) con
     const auto proportion = std::log(frequency / (float)minFrequency)
                           / std::log((float)(maxFrequency / minFrequency));
     const auto x = graphBounds.getX() + proportion * graphBounds.getWidth();
-    const double frequencyHz = static_cast<double>(frequency);
     const auto combinedResponseDb = getCachedResponseAtFrequency(frequency);
     const auto y = graphYForDb(combinedResponseDb, graphBounds);
     return { x, y };
@@ -711,10 +710,12 @@ void AnalogEQAudioProcessorEditor::drawSpectrum(juce::Graphics& g, bool postEQ, 
     juce::Path spectrumPath;
     bool started = false;
 
+    const auto frequencyMultiplier = std::pow(maxFrequency / minFrequency,
+                                               1.0 / (spectrumPoints - 1));
+    double frequency = minFrequency;
     for (int point = 0; point < spectrumPoints; ++point)
     {
         const auto proportion = static_cast<double>(point) / (spectrumPoints - 1);
-        const auto frequency = minFrequency * std::pow(maxFrequency / minFrequency, proportion);
         const auto fractionalBin = frequency * AnalogEQAudioProcessor::fftSize / sampleRate;
         const auto bin = juce::jlimit(0.0, (double)(AnalogEQAudioProcessor::fftBins - 1), fractionalBin);
         const auto lowerBin = (int)std::floor(bin);
@@ -737,6 +738,7 @@ void AnalogEQAudioProcessorEditor::drawSpectrum(juce::Graphics& g, bool postEQ, 
         {
             spectrumPath.lineTo(x, y);
         }
+        frequency *= frequencyMultiplier;
     }
 
     g.setColour(colour);
