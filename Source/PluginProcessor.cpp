@@ -23,7 +23,7 @@ struct FactoryPreset
 // Profiles are starting points for different sources and arrangements.
 // Values are intentionally moderate; the correct setting depends on the recording,
 // tuning, pickups, microphone, arrangement and gain staging.
-const std::array<FactoryPreset, 51> factoryPresets {{
+const std::array<FactoryPreset, 80> factoryPresets {{
     { "Init / Flat", "Neutral starting point with no added EQ or saturation.", 0.0f, 0.0f, 0.0f,
       {{35, 100, 350, 1800, 5000, 12000, 19000}},
       {{0, 0, 0, 0, 0, 0, 0}},
@@ -242,7 +242,130 @@ const std::array<FactoryPreset, 51> factoryPresets {{
     { "VOCAL | Rock Presence", "Rock vocal focus: controlled lows, presence and a touch of air.", 4.0f, 7.0f, -0.3f,
       {{100, 180, 320, 2000, 4200, 12000, 18500}},
       {{0, -1.0f, -1.5f, 1.0f, 2.0f, 1.0f, 0}},
-      {{0.707f, 0.8f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} }
+      {{0.707f, 0.8f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}},
+
+    // VOCAL COLLECTION — starting points for different vocal registers and recording styles.
+    { "VOCAL | Intimate Lead", "Close vocal tone with gentle proximity control, forward articulation and soft air.", 2.0f, 4.0f, -0.4f,
+      {{85, 140, 280, 2600, 5200, 14500, 19000}},
+      {{0, -0.8f, -1.0f, 1.4f, 1.2f, 1.8f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.9f, 0.95f, 0.707f, 0.707f}} },
+    { "VOCAL | Low Male Body", "Low-register vocal weight with a controlled proximity region and clear consonants.", 2.0f, 4.0f, -0.5f,
+      {{65, 110, 260, 1800, 3800, 10500, 18500}},
+      {{0, 1.0f, -1.5f, 1.0f, 1.6f, 0.8f, 0}},
+      {{0.707f, 0.85f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+    { "VOCAL | Bright Lead", "Adds controlled upper presence and air while keeping the low end tidy.", 3.0f, 5.0f, -0.6f,
+      {{100, 160, 320, 2500, 4800, 13500, 19000}},
+      {{0, -1.0f, -1.0f, 1.2f, 2.0f, 2.0f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.9f, 0.9f, 0.707f, 0.707f}} },
+    { "VOCAL | Acoustic Vocal", "Natural acoustic-vocal balance with reduced boxiness and gentle intelligibility.", 2.0f, 3.0f, -0.3f,
+      {{90, 150, 400, 2200, 4200, 11500, 18500}},
+      {{0, -0.5f, -1.8f, 0.8f, 1.3f, 1.0f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.95f, 0.95f, 0.707f, 0.707f}} },
+    { "VOCAL | Broadcast Spoken", "Speech-focused curve with low rumble reduction and intelligible midrange.", 0.0f, 0.0f, -0.2f,
+      {{100, 150, 300, 1800, 3600, 9000, 16000}},
+      {{0, -1.0f, -1.0f, 1.5f, 1.5f, 0.5f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.9f, 0.9f, 0.707f, 0.707f}} },
+    { "VOCAL | Rap Clarity", "Firm low-frequency cleanup with a forward, articulate upper-mid presence.", 4.0f, 7.0f, -0.7f,
+      {{90, 130, 300, 2200, 4500, 10000, 18000}},
+      {{0, -0.5f, -1.6f, 1.3f, 2.0f, 0.7f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.9f, 0.9f, 0.707f, 0.707f}} },
+    { "VOCAL | Backing Vocal", "Softer low end and restrained presence to keep backing parts behind the lead.", 2.0f, 3.0f, -0.8f,
+      {{140, 190, 350, 2400, 4200, 10500, 17500}},
+      {{0, -1.5f, -1.0f, 0.4f, 0.8f, 0.8f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 1.0f, 0.707f, 0.707f}} },
+    { "VOCAL | Dark Voice Air", "Opens a darker recording with a gentle high shelf and controlled low mids.", 3.0f, 5.0f, -0.5f,
+      {{80, 130, 320, 2000, 4500, 13500, 19000}},
+      {{0, 0.5f, -1.2f, 0.8f, 1.0f, 2.4f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.9f, 0.95f, 0.707f, 0.707f}} },
+    { "VOCAL | Harsh Control", "Broad tonal softening for aggressive upper mids; not a substitute for dynamic de-essing.", 1.0f, 2.0f, -0.4f,
+      {{100, 160, 350, 2600, 5200, 8500, 17500}},
+      {{0, -0.5f, -0.8f, 0.8f, -1.8f, -0.5f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.9f, 1.15f, 0.707f, 0.707f}} },
+
+    // DRUM COLLECTION — individual close mics, cymbals and stereo drum buses.
+    { "DRUMS | Deep Kick", "Sub foundation and controlled low-mid bloom for a deep kick drum.", 7.0f, 12.0f, -0.6f,
+      {{28, 58, 220, 3200, 5200, 9500, 17000}},
+      {{0, 2.8f, -2.0f, 1.2f, 1.5f, 0.4f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.9f, 0.9f, 0.707f, 0.707f}} },
+    { "DRUMS | Kick Click", "Emphasizes beater definition and attack without excessive sub boost.", 5.0f, 9.0f, -0.5f,
+      {{32, 75, 250, 1800, 4200, 8500, 17500}},
+      {{0, 1.4f, -1.2f, 0.8f, 2.8f, 0.5f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.9f, 0.85f, 0.707f, 0.707f}} },
+    { "DRUMS | Snare Body", "Adds controlled fundamental body and keeps the cardboard region in check.", 4.0f, 7.0f, -0.4f,
+      {{85, 190, 480, 1600, 4200, 9500, 18000}},
+      {{0, 1.8f, -1.8f, 0.8f, 1.8f, 0.8f, 0}},
+      {{0.707f, 0.9f, 1.1f, 1.0f, 0.9f, 0.707f, 0.707f}} },
+    { "DRUMS | Snare Vintage", "Rounded snare tone with warm body, softened crack and restrained brightness.", 7.0f, 14.0f, -0.7f,
+      {{90, 180, 520, 2200, 4800, 9000, 16000}},
+      {{0, 1.2f, -1.0f, 0.5f, 1.2f, -0.8f, 0}},
+      {{0.707f, 0.9f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "DRUMS | Rack Toms", "Tight rack-tom low end, reduced boxiness and a focused stick attack.", 4.0f, 7.0f, -0.5f,
+      {{55, 110, 380, 2600, 5200, 10500, 17500}},
+      {{0, 1.6f, -2.0f, 0.8f, 1.6f, 0.5f, 0}},
+      {{0.707f, 0.9f, 1.1f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+    { "DRUMS | Floor Tom", "Deeper floor-tom weight with reduced low-mid resonance and clear attack.", 6.0f, 10.0f, -0.6f,
+      {{38, 78, 280, 1800, 4300, 9000, 16500}},
+      {{0, 2.0f, -1.8f, 0.7f, 1.2f, 0.3f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+    { "DRUMS | Overheads Smooth", "Tames harsh cymbal range and keeps a natural stereo-kit top end.", 0.0f, 0.0f, -0.4f,
+      {{230, 400, 900, 3500, 6500, 10500, 19000}},
+      {{0, -0.5f, -0.8f, 0.2f, -1.2f, 0.8f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 1.0f, 0.707f, 0.707f}} },
+    { "DRUMS | Cymbal Air", "High-pass cleanup with smooth upper presence and controlled brittle frequencies.", 0.0f, 0.0f, -0.5f,
+      {{280, 500, 1400, 4200, 7200, 14500, 19500}},
+      {{0, -0.5f, -0.5f, 0.2f, -0.7f, 1.6f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 0.9f, 0.707f, 0.707f}} },
+    { "DRUMS | Drum Bus Punch", "Gentle bus contour for low-end definition, punch and cymbal detail.", 8.0f, 14.0f, -0.8f,
+      {{30, 75, 260, 1800, 4800, 11500, 19000}},
+      {{0, 1.2f, -1.2f, 0.8f, 1.2f, 0.8f, 0}},
+      {{0.707f, 0.85f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+    { "DRUMS | Room Weight", "Adds low-mid room body and a little transient presence for room microphones.", 10.0f, 20.0f, -1.0f,
+      {{45, 100, 320, 1600, 4200, 9000, 17000}},
+      {{0, 1.5f, -1.0f, 0.8f, 1.0f, 0.3f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+
+    // BASS COLLECTION — preset metadata also selects a matching instrument/string count/tuning.
+    { "BASS | 4-String Fingerstyle", "Round fundamental with a gentle finger attack and reduced low-mid cloud.", 5.0f, 9.0f, -0.4f,
+      {{32, 82, 240, 700, 1800, 5200, 10500}},
+      {{0, 1.8f, -1.5f, 0.5f, 1.2f, 0.2f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}}, 1, 4, "E Standard" },
+    { "BASS | 4-String Pick Attack", "More pick definition and upper-mid articulation for rock and metal bass.", 9.0f, 16.0f, -0.7f,
+      {{35, 75, 220, 850, 2400, 6200, 11500}},
+      {{0, 1.5f, -1.7f, 0.7f, 2.2f, 0.6f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 0.85f, 0.707f, 0.707f}}, 1, 4, "E Standard" },
+    { "BASS | Slap", "Supports slap articulation with firm lows, a focused mid scoop and clean highs.", 6.0f, 10.0f, -0.6f,
+      {{38, 90, 350, 650, 3200, 8500, 14500}},
+      {{0, 2.0f, -2.5f, -0.5f, 2.2f, 1.2f, 0}},
+      {{0.707f, 0.85f, 1.0f, 1.0f, 0.9f, 0.707f, 0.707f}}, 1, 4, "E Standard" },
+    { "BASS | 5-String B Tight", "Five-string low-B control with upper-mid definition for note separation.", 10.0f, 18.0f, -0.8f,
+      {{28, 58, 190, 650, 1800, 5000, 10500}},
+      {{0, 2.0f, -2.2f, 0.4f, 1.8f, 0.5f, 0}},
+      {{0.707f, 0.9f, 1.1f, 0.95f, 0.9f, 0.707f, 0.707f}}, 1, 5, "B Standard" },
+    { "BASS | 5-String Drop A", "Extended low-A bass with carefully controlled sub energy and attack.", 12.0f, 22.0f, -1.0f,
+      {{25, 52, 175, 580, 1700, 4800, 9800}},
+      {{0, 2.0f, -2.0f, 0.5f, 2.0f, 0.4f, 0}},
+      {{0.707f, 0.9f, 1.1f, 0.95f, 0.85f, 0.707f, 0.707f}}, 1, 5, "Drop A" },
+    { "BASS | 6-String Clear", "Six-string B-standard bass with clear upper-register definition and balanced lows.", 8.0f, 14.0f, -0.7f,
+      {{28, 60, 200, 720, 2100, 6200, 12000}},
+      {{0, 1.8f, -1.8f, 0.5f, 1.7f, 0.6f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}}, 1, 6, "B Standard" },
+    { "BASS | Fretless Warm", "Smooth fretless sustain with focused body and rounded upper harmonics.", 10.0f, 18.0f, -0.7f,
+      {{35, 85, 300, 900, 2400, 6000, 10500}},
+      {{0, 1.8f, -1.2f, 0.6f, 1.4f, -0.4f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 1.0f, 0.707f, 0.707f}}, 1, 4, "E Standard" },
+    { "BASS | Modern Metal Growl", "Tight low end, a deliberate low-mid pocket and assertive pick articulation.", 20.0f, 35.0f, -1.1f,
+      {{28, 60, 220, 900, 2500, 6500, 11000}},
+      {{0, 1.8f, -2.4f, 0.7f, 2.8f, 0.7f, 0}},
+      {{0.707f, 0.9f, 1.1f, 0.95f, 0.85f, 0.707f, 0.707f}}, 1, 5, "B Standard" },
+    { "BASS | Vintage Round", "Vintage bass weight and smooth top with restrained upper-mid attack.", 12.0f, 22.0f, -0.8f,
+      {{30, 70, 260, 800, 2200, 5200, 9000}},
+      {{0, 2.2f, -1.4f, 0.5f, 0.8f, -0.5f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 1.0f, 0.707f, 0.707f}}, 1, 4, "E Standard" },
+    { "BASS | DI Clean", "Clean DI starting point with controlled rumble and even note definition.", 0.0f, 0.0f, -0.2f,
+      {{28, 75, 230, 750, 2000, 6000, 11500}},
+      {{0, 1.2f, -1.0f, 0.2f, 1.0f, 0.3f, 0}},
+      {{0.707f, 0.9f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}}, 1, 4, "E Standard" }
+
 }};
 
 struct TuningEntry
@@ -255,7 +378,7 @@ struct TuningEntry
     int lowestMidi;
 };
 
-const std::array<TuningEntry, 30> tuningEntries {{
+const std::array<TuningEntry, 70> tuningEntries {{
     // Guitar 6-string
     {0, 6, "E Standard", "E2 A2 D3 G3 B3 E4", "E2", 40},
     {0, 6, "Drop D", "D2 A2 D3 G3 B3 E4", "D2", 38},
@@ -297,6 +420,54 @@ const std::array<TuningEntry, 30> tuningEntries {{
     {1, 8, "C# Standard", "C#0 F#0 B0 E1 A1 D2 G2 C3", "C#0", 13},
     // Bass 9-string (custom extended-range example)
     {1, 9, "B Extended", "B0 F#1 B1 E2 A2 D3 G3 C4 F4", "B0", 23}
+
+    // Additional 6-string guitar tunings: alternate standards, open, modal and baritone.
+    {0, 6, "Eb Standard", "Eb2 Ab2 Db3 Gb3 Bb3 Eb4", "Eb2", 39},
+    {0, 6, "Drop Db", "Db2 Ab2 Db3 Gb3 Bb3 Eb4", "Db2", 37},
+    {0, 6, "C# Standard", "C#2 F#2 B2 E3 G#3 C#4", "C#2", 37},
+    {0, 6, "Drop B", "B1 F#2 B2 E3 G#3 C#4", "B1", 35},
+    {0, 6, "Drop A", "A1 E2 A2 D3 F#3 B3", "A1", 33},
+    {0, 6, "Open D", "D2 A2 D3 F#3 A3 D4", "D2", 38},
+    {0, 6, "Open E", "E2 B2 E3 G#3 B3 E4", "E2", 40},
+    {0, 6, "Open G", "D2 G2 D3 G3 B3 D4", "D2", 38},
+    {0, 6, "Open A", "E2 A2 E3 A3 C#4 E4", "E2", 40},
+    {0, 6, "Open C", "C2 G2 C3 G3 C4 E4", "C2", 36},
+    {0, 6, "DADGAD", "D2 A2 D3 G3 A3 D4", "D2", 38},
+    {0, 6, "Double Drop D", "D2 A2 D3 G3 B3 D4", "D2", 38},
+    {0, 6, "Nashville High-Strung", "E3 A3 D4 G4 B3 E4", "E3", 52},
+    {0, 6, "FACGCE", "F2 A2 C3 G3 C4 E4", "F2", 41},
+    {0, 6, "CGCGCE", "C2 G2 C3 G3 C4 E4", "C2", 36},
+    {0, 6, "CGDGAD", "C2 G2 D3 G3 A3 D4", "C2", 36},
+    {0, 6, "Orkney", "C2 G2 D3 G3 C4 D4", "C2", 36},
+    {0, 6, "Open D Minor", "D2 A2 D3 F3 A3 D4", "D2", 38},
+    {0, 6, "Open G Minor", "D2 G2 D3 G3 Bb3 D4", "D2", 38},
+    {0, 6, "Baritone A Standard", "A1 D2 G2 C3 E3 A3", "A1", 33},
+    {0, 6, "Baritone G Standard", "G1 C2 F2 Bb2 D3 G3", "G1", 31},
+
+    // Additional 7-string guitar tunings.
+    {0, 7, "G# Standard", "G#1 C#2 F#2 B2 E3 G#3 C#4", "G#1", 32},
+    {0, 7, "Drop G#", "G#1 D#2 G#2 C#3 F#3 A#3 D#4", "G#1", 32},
+    {0, 7, "Drop F#", "F#1 C#2 F#2 B2 E3 G#3 C#4", "F#1", 30},
+    {0, 7, "Drop C", "C2 G2 C3 F3 A3 D4 G4", "C2", 36},
+    {0, 7, "G Standard", "G1 C2 F2 Bb2 D3 G3 C4", "G1", 31},
+    {0, 7, "Open G", "D2 G2 D3 G3 B3 D4 G4", "D2", 38},
+    {0, 7, "Open D", "D2 A2 D3 F#3 A3 D4 A4", "D2", 38},
+    {0, 7, "A# Standard", "A#1 D#2 G#2 C#3 F3 A#3 D#4", "A#1", 34},
+
+    // Additional 8-string guitar tunings.
+    {0, 8, "Drop C", "C1 G1 C2 F2 A2 D3 G3 B3", "C1", 24},
+    {0, 8, "Drop B", "B0 F#1 B1 E2 A2 D3 F#3 B3", "B0", 23},
+    {0, 8, "E Standard", "E1 A1 D2 G2 C3 F3 A3 D4", "E1", 28},
+    {0, 8, "F Standard", "F1 Bb1 Eb2 Ab2 Db3 Gb3 Bb3 Eb4", "F1", 29},
+    {0, 8, "A Standard", "A0 D1 G1 C2 F2 A2 D3 G3", "A0", 21},
+    {0, 8, "Drop A", "A0 E1 A1 D2 G2 C3 E3 A3", "A0", 21},
+
+    // Additional 9-string guitar tunings for extended-range instruments.
+    {0, 9, "Drop G", "G0 D1 G1 C2 F2 A2 D3 G3 C4", "G0", 19},
+    {0, 9, "C Standard", "C1 G1 C2 F2 A2 D3 G3 B3 E4", "C1", 24},
+    {0, 9, "B Standard", "B0 F#1 B1 E2 A2 D3 G3 B3 E4", "B0", 23},
+    {0, 9, "Drop F#", "F#0 C#1 F#1 B1 E2 A2 D3 G3 C#4", "F#0", 18},
+    {0, 9, "G# Standard", "G#0 D#1 G#1 C#2 F#2 B2 E3 G#3 C#4", "G#0", 20}
 }};
 
 juce::StringArray getAllTuningParameterChoices()
@@ -425,6 +596,11 @@ juce::StringArray AnalogEQAudioProcessor::getTuningOptions(int instrument, int s
         if (tuning.instrument == instrument && tuning.strings == stringCount)
             options.add(juce::String(tuning.name) + "  (" + tuning.notes + ")");
     return options;
+}
+
+int AnalogEQAudioProcessor::getTuningCount()
+{
+    return static_cast<int>(tuningEntries.size());
 }
 
 int AnalogEQAudioProcessor::getTuningIndexForOption(int instrument, int stringCount, int optionIndex)
