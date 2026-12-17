@@ -1041,7 +1041,7 @@ void AnalogEQAudioProcessorEditor::refreshTuningSelector()
 
     int selectedTuning = juce::roundToInt(parameterValue("TUNING"));
     const bool currentTuningIsValid = selectedTuning >= 0
-        && selectedTuning < 30
+        && selectedTuning < AnalogEQAudioProcessor::getTuningCount()
         && tuningSelector.indexOfItemId(selectedTuning + 1) >= 0;
 
     if (!currentTuningIsValid && firstGlobalTuning >= 0)
