@@ -2,16 +2,103 @@
 
 namespace
 {
-const juce::Colour background(0xff080b0c);
-const juce::Colour panel(0xff191715);
-const juce::Colour gold(0xffff9a35);
-const juce::Colour text(0xffe6e2d9);
-const juce::Colour muted(0xff849094);
-const juce::Colour inputSpectrumColour(0xff6d98a0);
+const juce::Colour background(0xff07090a);
+const juce::Colour panel(0xff171514);
+const juce::Colour gold(0xffffa33b);
+const juce::Colour text(0xfff0e7dc);
+const juce::Colour muted(0xffa08e7d);
+const juce::Colour inputSpectrumColour(0xff79a7ad);
 const juce::StringArray ids { "HPF", "LOW", "LOWMID", "MID", "HIGHMID", "HIGH", "LPF" };
 const juce::StringArray names { "HIGH PASS", "LOW", "LOW MID", "MID", "HIGH MID", "HIGH", "LOW PASS" };
 constexpr double minFrequency = 20.0;
 constexpr double maxFrequency = 20000.0;
+}
+
+
+void EmberForgeLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
+                                              float sliderPosProportional, float rotaryStartAngle,
+                                              float rotaryEndAngle, juce::Slider&)
+{
+    auto area = juce::Rectangle<float>((float)x, (float)y, (float)width, (float)height).reduced(7.0f);
+    const float diameter = juce::jmin(area.getWidth(), area.getHeight());
+    const float radius = diameter * 0.39f;
+    const auto centre = area.getCentre();
+    const float cx = centre.x;
+    const float cy = centre.y - 2.0f;
+    const float angle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
+
+    g.setColour(juce::Colour(0xff050607));
+    g.fillEllipse(cx - radius - 5.0f, cy - radius - 5.0f, (radius + 5.0f) * 2.0f, (radius + 5.0f) * 2.0f);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff51463b), cx, cy - radius,
+                                           juce::Colour(0xff151311), cx, cy + radius, false));
+    g.fillEllipse(cx - radius - 2.5f, cy - radius - 2.5f, (radius + 2.5f) * 2.0f, (radius + 2.5f) * 2.0f);
+    g.setColour(juce::Colour(0xffa77b51));
+    g.drawEllipse(cx - radius - 2.5f, cy - radius - 2.5f, (radius + 2.5f) * 2.0f, (radius + 2.5f) * 2.0f, 1.0f);
+
+    juce::Path track;
+    track.addCentredArc(cx, cy, radius - 2.0f, radius - 2.0f, 0.0f,
+                        rotaryStartAngle, rotaryEndAngle, true);
+    g.setColour(juce::Colour(0xff080a0b));
+    g.strokePath(track, juce::PathStrokeType(5.0f, juce::PathStrokeType::curved,
+                                             juce::PathStrokeType::rounded));
+
+    juce::Path valueArc;
+    valueArc.addCentredArc(cx, cy, radius - 2.0f, radius - 2.0f, 0.0f,
+                           rotaryStartAngle, angle, true);
+    g.setColour(juce::Colour(0xffffa33b));
+    g.strokePath(valueArc, juce::PathStrokeType(5.0f, juce::PathStrokeType::curved,
+                                                juce::PathStrokeType::rounded));
+
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff51483f), cx - radius * 0.55f,
+                                           cy - radius * 0.75f, juce::Colour(0xff171514),
+                                           cx + radius * 0.5f, cy + radius * 0.75f, false));
+    g.fillEllipse(cx - radius * 0.77f, cy - radius * 0.77f, radius * 1.54f, radius * 1.54f);
+    g.setColour(juce::Colour(0xff9b8064).withAlpha(0.7f));
+    g.drawEllipse(cx - radius * 0.77f, cy - radius * 0.77f, radius * 1.54f, radius * 1.54f, 1.0f);
+
+    juce::Path pointer;
+    pointer.startNewSubPath(cx, cy);
+    pointer.lineTo(cx + std::cos(angle - juce::MathConstants<float>::halfPi) * radius * 0.57f,
+                   cy + std::sin(angle - juce::MathConstants<float>::halfPi) * radius * 0.57f);
+    g.setColour(juce::Colour(0xffffd09a));
+    g.strokePath(pointer, juce::PathStrokeType(2.4f, juce::PathStrokeType::curved,
+                                               juce::PathStrokeType::rounded));
+    g.setColour(juce::Colour(0xffffa33b));
+    g.fillEllipse(cx - 2.8f, cy - 2.8f, 5.6f, 5.6f);
+}
+
+void EmberForgeLookAndFeel::drawComboBox(juce::Graphics& g, int width, int height, bool isButtonDown,
+                                          int, int, int, int, juce::ComboBox&)
+{
+    auto bounds = juce::Rectangle<float>(0.5f, 0.5f, (float)width - 1.0f, (float)height - 1.0f);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff30271f), bounds.getX(), bounds.getY(),
+                                           juce::Colour(0xff0a0d0e), bounds.getRight(), bounds.getBottom(), false));
+    g.fillRoundedRectangle(bounds, 5.0f);
+    g.setColour(juce::Colour(0xff95623a));
+    g.drawRoundedRectangle(bounds, 5.0f, 1.0f);
+    const float cx = (float)width - 17.0f;
+    const float cy = (float)height * 0.5f;
+    juce::Path arrow;
+    arrow.startNewSubPath(cx - 4.0f, cy - 2.0f);
+    arrow.lineTo(cx, cy + 2.5f);
+    arrow.lineTo(cx + 4.0f, cy - 2.0f);
+    g.setColour(isButtonDown ? juce::Colour(0xffffd09a) : juce::Colour(0xffffa33b));
+    g.strokePath(arrow, juce::PathStrokeType(1.7f, juce::PathStrokeType::curved,
+                                             juce::PathStrokeType::rounded));
+}
+
+void EmberForgeLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& button,
+                                                  const juce::Colour&, bool isMouseOverButton,
+                                                  bool isButtonDown)
+{
+    auto bounds = button.getLocalBounds().toFloat().reduced(0.5f);
+    const auto top = isButtonDown ? juce::Colour(0xff633b20) : juce::Colour(0xff30251c);
+    const auto bottom = isButtonDown ? juce::Colour(0xff21130c) : juce::Colour(0xff0d1011);
+    g.setGradientFill(juce::ColourGradient(top, bounds.getX(), bounds.getY(),
+                                           bottom, bounds.getRight(), bounds.getBottom(), false));
+    g.fillRoundedRectangle(bounds, 5.0f);
+    g.setColour(isMouseOverButton ? juce::Colour(0xffffbd72) : juce::Colour(0xff95623a));
+    g.drawRoundedRectangle(bounds, 5.0f, 1.0f);
 }
 
 AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcessor& p)
@@ -58,6 +145,7 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
 
     for (auto* combo : { &instrumentSelector, &stringCountSelector, &tuningSelector })
     {
+        combo->setLookAndFeel(&emberLookAndFeel);
         combo->setColour(juce::ComboBox::backgroundColourId, panel);
         combo->setColour(juce::ComboBox::textColourId, text);
         combo->setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff465052));
@@ -121,6 +209,7 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
             processor.parameters, ids[i] + "Q", b.q);
     }
 
+    analogToggle.setLookAndFeel(&emberLookAndFeel);
     analogToggle.setButtonText("ANALOG CHARACTER");
     analogToggle.setColour(juce::ToggleButton::textColourId, text);
     analogToggle.setColour(juce::ToggleButton::tickColourId, gold);
@@ -184,6 +273,7 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
 
     for (auto* button : { &savePresetButton, &loadPresetButton })
     {
+        button->setLookAndFeel(&emberLookAndFeel);
         button->setColour(juce::TextButton::buttonColourId, panel);
         button->setColour(juce::TextButton::textColourOffId, gold);
         button->setColour(juce::TextButton::textColourOnId, text);
@@ -258,6 +348,7 @@ AnalogEQAudioProcessorEditor::~AnalogEQAudioProcessorEditor()
 
 void AnalogEQAudioProcessorEditor::styleKnob(juce::Slider& slider)
 {
+    slider.setLookAndFeel(&emberLookAndFeel);
     slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 64, 18);
     slider.setColour(juce::Slider::rotarySliderFillColourId, gold);
@@ -365,82 +456,84 @@ void AnalogEQAudioProcessorEditor::drawSpectrum(juce::Graphics& g, bool postEQ, 
 
 void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
 {
-    const float w = (float) getWidth();
-    const float h = (float) getHeight();
+    const float w = (float)getWidth();
+    const float h = (float)getHeight();
 
-    // Original "EMBER FORGE" identity: forged charcoal, heat-treated steel and molten amber.
-    g.fillAll(juce::Colour(0xff07090a));
-    auto bounds = getLocalBounds().toFloat().reduced(7.0f);
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff29231e), 0.0f, 0.0f,
-                                            juce::Colour(0xff090d0f), w, h, false));
-    g.fillRoundedRectangle(bounds, 14.0f);
-    g.setColour(juce::Colour(0xff8c5c32).withAlpha(0.65f));
-    g.drawRoundedRectangle(bounds, 14.0f, 1.2f);
+    // EMBER FORGE: forged charcoal chassis, copper seams and hot amber light.
+    g.fillAll(juce::Colour(0xff050708));
+    auto shell = getLocalBounds().toFloat().reduced(6.0f);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff30251d), 0.0f, 0.0f,
+                                           juce::Colour(0xff090d0f), w, h, false));
+    g.fillRoundedRectangle(shell, 15.0f);
+    g.setColour(juce::Colour(0xffb17643));
+    g.drawRoundedRectangle(shell, 15.0f, 1.25f);
+    g.setColour(juce::Colour(0xffffa33b).withAlpha(0.5f));
+    g.drawLine(18.0f, 92.0f * h / 950.0f, w - 18.0f, 92.0f * h / 950.0f, 1.2f);
 
-    // Restrained molten seams give the surface a recognisable signature without distracting from EQ.
-    juce::Path emberSeam;
-    emberSeam.startNewSubPath(8.0f, h * 0.80f);
-    emberSeam.lineTo(w * 0.035f, h * 0.77f);
-    emberSeam.lineTo(w * 0.055f, h * 0.82f);
-    emberSeam.lineTo(w * 0.080f, h * 0.78f);
-    emberSeam.lineTo(w * 0.105f, h * 0.83f);
-    emberSeam.lineTo(w * 0.132f, h * 0.79f);
-    g.setColour(juce::Colour(0xffff6a18).withAlpha(0.28f));
-    g.strokePath(emberSeam, juce::PathStrokeType(2.2f));
+    // Heat channel and engraved fasteners form the visual signature.
+    juce::Path heatLine;
+    heatLine.startNewSubPath(18.0f, 12.0f);
+    heatLine.lineTo(w * 0.34f, 12.0f);
+    heatLine.lineTo(w * 0.355f, 16.0f);
+    heatLine.lineTo(w * 0.62f, 16.0f);
+    heatLine.lineTo(w * 0.635f, 12.0f);
+    heatLine.lineTo(w - 18.0f, 12.0f);
+    g.setColour(juce::Colour(0xffff7a21).withAlpha(0.7f));
+    g.strokePath(heatLine, juce::PathStrokeType(1.3f));
 
-    g.setColour(juce::Colour(0xffffa13c).withAlpha(0.22f));
-    g.drawLine(18.0f, h * 0.17f, w - 18.0f, h * 0.17f, 1.0f);
-    g.setColour(juce::Colour(0xff69472f).withAlpha(0.65f));
-    g.drawLine(18.0f, h * 0.445f, w - 18.0f, h * 0.445f, 1.0f);
-
-    // Per-band forged control bays, derived from the actual control layout.
+    // Seven individual filter modules.
     for (size_t i = 0; i < bands.size(); ++i)
     {
         if (bands[i] == nullptr)
             continue;
-
-        auto card = bands[i]->title.getBounds().toFloat().expanded(5.0f, 5.0f);
-        card.setBottom(juce::jmin(card.getBottom() + 255.0f * (h / 950.0f), h - 18.0f));
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff29231d), card.getX(), card.getY(),
-                                                juce::Colour(0xff101416), card.getRight(), card.getBottom(), false));
+        auto card = bands[i]->title.getBounds().toFloat().expanded(6.0f, 7.0f);
+        card.setBottom(juce::jmin(card.getBottom() + 255.0f * (h / 950.0f), h - 17.0f));
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff393027), card.getX(), card.getY(),
+                                               juce::Colour(0xff111416), card.getRight(), card.getBottom(), false));
         g.fillRoundedRectangle(card, 8.0f);
-        g.setColour(juce::Colour(0xff76502f).withAlpha(0.62f));
+        g.setColour(juce::Colour(0xffa56e3d));
         g.drawRoundedRectangle(card, 8.0f, 1.0f);
-        g.setColour(juce::Colour(0xffff9a35).withAlpha(0.25f));
-        g.drawLine(card.getX() + 9.0f, card.getY() + 26.0f,
-                   card.getRight() - 9.0f, card.getY() + 26.0f, 1.0f);
-        // Tiny engraved fasteners in each bay.
-        g.setColour(juce::Colour(0xffa17b55).withAlpha(0.58f));
-        g.fillEllipse(card.getX() + 5.0f, card.getY() + 5.0f, 3.0f, 3.0f);
-        g.fillEllipse(card.getRight() - 8.0f, card.getY() + 5.0f, 3.0f, 3.0f);
+        g.setColour(juce::Colour(0xffffa33b).withAlpha(0.72f));
+        g.drawLine(card.getX() + 8.0f, card.getY() + 27.0f,
+                   card.getRight() - 8.0f, card.getY() + 27.0f, 1.0f);
+        g.setColour(juce::Colour(0xffd0a276).withAlpha(0.75f));
+        g.fillEllipse(card.getX() + 5.0f, card.getY() + 5.0f, 3.2f, 3.2f);
+        g.fillEllipse(card.getRight() - 8.2f, card.getY() + 5.0f, 3.2f, 3.2f);
+        g.setColour(juce::Colour(0xffff8b2c).withAlpha(0.16f));
+        g.fillRoundedRectangle(card.reduced(5.0f).withHeight(3.0f), 1.5f);
     }
 
-    // Lower processing and preset sections receive their own metal insets.
     auto analogCard = driveLabel.getBounds().getUnion(saturationLabel.getBounds())
         .getUnion(outputLabel.getBounds()).getUnion(analogToggle.getBounds())
-        .toFloat().expanded(12.0f, 10.0f);
-    analogCard.setBottom(analogCard.getBottom() + 118.0f * (h / 950.0f));
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff251f1a), analogCard.getX(), analogCard.getY(),
-                                            juce::Colour(0xff0d1113), analogCard.getRight(), analogCard.getBottom(), false));
+        .toFloat().expanded(13.0f, 10.0f);
+    analogCard.setBottom(juce::jmin(analogCard.getBottom() + 115.0f * (h / 950.0f), h - 16.0f));
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff36271d), analogCard.getX(), analogCard.getY(),
+                                           juce::Colour(0xff0c1012), analogCard.getRight(), analogCard.getBottom(), false));
     g.fillRoundedRectangle(analogCard, 10.0f);
-    g.setColour(juce::Colour(0xff86532c).withAlpha(0.72f));
-    g.drawRoundedRectangle(analogCard, 10.0f, 1.1f);
+    g.setColour(juce::Colour(0xffb17643));
+    g.drawRoundedRectangle(analogCard, 10.0f, 1.15f);
 
     auto presetCard = presetLabel.getBounds().getUnion(presetSelector.getBounds())
         .getUnion(loadPresetButton.getBounds()).getUnion(savePresetButton.getBounds())
-        .getUnion(presetStatus.getBounds()).toFloat().expanded(12.0f, 10.0f);
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff25201b), presetCard.getX(), presetCard.getY(),
-                                            juce::Colour(0xff0d1113), presetCard.getRight(), presetCard.getBottom(), false));
+        .getUnion(presetStatus.getBounds()).toFloat().expanded(13.0f, 10.0f);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff30251d), presetCard.getX(), presetCard.getY(),
+                                           juce::Colour(0xff0b0f11), presetCard.getRight(), presetCard.getBottom(), false));
     g.fillRoundedRectangle(presetCard, 10.0f);
-    g.setColour(juce::Colour(0xff86532c).withAlpha(0.72f));
-    g.drawRoundedRectangle(presetCard, 10.0f, 1.1f);
+    g.setColour(juce::Colour(0xffb17643));
+    g.drawRoundedRectangle(presetCard, 10.0f, 1.15f);
 
-    // Spectrum well.
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff11191c), graphBounds.getX(), graphBounds.getY(),
-                                            juce::Colour(0xff050809), graphBounds.getRight(), graphBounds.getBottom(), false));
-    g.fillRoundedRectangle(graphBounds, 8.0f);
-    g.setColour(juce::Colour(0xffb16b31).withAlpha(0.78f));
-    g.drawRoundedRectangle(graphBounds, 8.0f, 1.1f);
+    // The response graph sits inside a dark glass display with a copper rim.
+    g.setColour(juce::Colour(0xff030607));
+    g.fillRoundedRectangle(graphBounds.expanded(3.0f), 9.0f);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff152024), graphBounds.getX(), graphBounds.getY(),
+                                           juce::Colour(0xff05090b), graphBounds.getRight(), graphBounds.getBottom(), false));
+    g.fillRoundedRectangle(graphBounds, 7.0f);
+    g.setColour(juce::Colour(0xffffa33b).withAlpha(0.9f));
+    g.drawRoundedRectangle(graphBounds, 7.0f, 1.3f);
+
+    g.setColour(juce::Colour(0xffd29a66).withAlpha(0.65f));
+    g.fillEllipse(15.0f, h - 18.0f, 4.0f, 4.0f);
+    g.fillEllipse(w - 19.0f, h - 18.0f, 4.0f, 4.0f);
 
     // Logarithmic frequency grid and dB grid.
     const double frequencies[] { 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0,
@@ -502,8 +595,8 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
     fill.closeSubPath();
     g.fillPath(fill);
 
-    g.setColour(juce::Colour(0xffffa43a));
-    g.strokePath(responsePath, juce::PathStrokeType(2.7f));
+    g.setColour(juce::Colour(0xffffbf72));
+    g.strokePath(responsePath, juce::PathStrokeType(3.0f));
 
     // Draggable band handles.
     for (int band = 0; band < 7; ++band)
