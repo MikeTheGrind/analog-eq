@@ -6,6 +6,33 @@ namespace
 {
 const juce::StringArray bandIDs { "HPF", "LOW", "LOWMID", "MID", "HIGHMID", "HIGH", "LPF" };
 constexpr int fftHopSize = AnalogEQAudioProcessor::fftSize;
+const juce::StringArray factoryPresetCategoryNames {
+    "Drums", "Guitars", "Bass", "Vocal", "Mix", "Mastering"
+};
+
+int getFactoryPresetCategory(const FactoryPreset& preset)
+{
+    const juce::String name(preset.name);
+
+    if (name.startsWith("DRUMS |"))
+        return 0;
+
+    if (name.startsWith("BASS |") || name == "METAL | Bass Grind"
+        || name == "ROCK | Classic Bass")
+        return 2;
+
+    if (name.startsWith("VOCAL |") || name == "Warm Vocal")
+        return 3;
+
+    if (name.startsWith("MASTERING |") || name == "Gentle Master")
+        return 5;
+
+    if (name.startsWith("MIX |") || name == "Init / Flat"
+        || name == "Air & Clarity" || name == "Punchy Mix")
+        return 4;
+
+    return 1; // Guitar-oriented profiles: Metal, Rock, extended range, Tube and Modern.
+}
 
 struct FactoryPreset
 {
@@ -23,7 +50,7 @@ struct FactoryPreset
 // Profiles are starting points for different sources and arrangements.
 // Values are intentionally moderate; the correct setting depends on the recording,
 // tuning, pickups, microphone, arrangement and gain staging.
-const std::array<FactoryPreset, 80> factoryPresets {{
+const std::array<FactoryPreset, 93> factoryPresets {{
     { "Init / Flat", "Neutral starting point with no added EQ or saturation.", 0.0f, 0.0f, 0.0f,
       {{35, 100, 350, 1800, 5000, 12000, 19000}},
       {{0, 0, 0, 0, 0, 0, 0}},
@@ -364,7 +391,63 @@ const std::array<FactoryPreset, 80> factoryPresets {{
     { "BASS | DI Clean", "Clean DI starting point with controlled rumble and even note definition.", 0.0f, 0.0f, -0.2f,
       {{28, 75, 230, 750, 2000, 6000, 11500}},
       {{0, 1.2f, -1.0f, 0.2f, 1.0f, 0.3f, 0}},
-      {{0.707f, 0.9f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}}, 1, 4, "E Standard" }
+      {{0.707f, 0.9f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}}, 1, 4, "E Standard" },
+
+    // MIX COLLECTION — practical starting points for instrument and subgroup buses.
+    { "MIX | Acoustic Ensemble Glue", "Gentle low-mid separation and natural presence for an acoustic ensemble bus.", 2.0f, 4.0f, -0.4f,
+      {{38, 90, 280, 900, 3200, 10500, 18500}},
+      {{0, 0.6f, -1.0f, 0.4f, 0.8f, 0.6f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "MIX | Electronic Bus Control", "Controlled sub energy, focused low mids and a clean, extended top for electronic arrangements.", 3.0f, 5.0f, -0.6f,
+      {{28, 65, 240, 900, 4200, 11500, 19000}},
+      {{0, 0.8f, -1.2f, 0.4f, 0.8f, 0.5f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.95f, 0.9f, 0.707f, 0.707f}} },
+    { "MIX | Dense Rock Bus", "Keeps a dense rock arrangement controlled while retaining punch and upper-mid definition.", 4.0f, 7.0f, -0.8f,
+      {{32, 75, 260, 850, 3600, 10500, 18500}},
+      {{0, 0.7f, -1.3f, 0.5f, 1.0f, 0.6f, 0}},
+      {{0.707f, 0.85f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "MIX | Low-End Cohesion", "Balances shared low-frequency energy without aggressively thinning individual sources.", 1.0f, 2.0f, -0.5f,
+      {{30, 75, 180, 500, 2200, 6500, 17000}},
+      {{0, 0.8f, -0.8f, 0.0f, 0.4f, 0.2f, 0}},
+      {{0.707f, 0.85f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "MIX | Vocal Bus Focus", "Subtle vocal-group cleanup and intelligibility without the brightness of a solo vocal preset.", 1.0f, 2.0f, -0.4f,
+      {{90, 150, 320, 2200, 4200, 10500, 18500}},
+      {{0, -0.5f, -0.8f, 0.6f, 1.0f, 0.5f, 0}},
+      {{0.707f, 0.8f, 1.0f, 0.95f, 0.95f, 0.707f, 0.707f}} },
+
+    // MASTERING COLLECTION — deliberately restrained tonal finishing curves.
+    { "MASTERING | Transparent Finish", "Very light broad balancing for a mix that is already close to finished.", 0.0f, 0.0f, -0.3f,
+      {{25, 70, 260, 1000, 4200, 12500, 19500}},
+      {{0, 0.3f, -0.4f, 0.2f, 0.4f, 0.5f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 0.9f, 0.707f, 0.707f}} },
+    { "MASTERING | Warm Broad Polish", "A gentle low shelf and smooth upper contour for a slightly warmer master.", 1.0f, 2.0f, -0.4f,
+      {{28, 80, 300, 1200, 4500, 11000, 19000}},
+      {{0, 0.6f, -0.3f, 0.1f, 0.2f, -0.2f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 1.0f, 0.707f, 0.707f}} },
+    { "MASTERING | Low-End Translation", "Tightens the sub and low-mid region for more consistent playback translation.", 0.0f, 0.0f, -0.5f,
+      {{28, 65, 180, 420, 2200, 6500, 18500}},
+      {{0, -0.3f, -0.7f, 0.2f, 0.3f, 0.2f, 0}},
+      {{0.707f, 0.85f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "MASTERING | Air & Detail", "Adds a restrained high-frequency opening while keeping presence smooth.", 0.0f, 0.0f, -0.4f,
+      {{30, 80, 300, 1500, 4800, 13500, 19500}},
+      {{0, 0.0f, -0.2f, 0.2f, 0.5f, 0.8f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "MASTERING | Dense Mix Control", "Softens congested low mids and reins in aggressive upper presence.", 1.0f, 2.0f, -0.6f,
+      {{30, 75, 250, 650, 3800, 9000, 18500}},
+      {{0, 0.2f, -0.8f, -0.2f, -0.4f, 0.2f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 1.0f, 0.707f, 0.707f}} },
+    { "MASTERING | Gentle Tilt", "A subtle warm-to-open tonal tilt for balancing an otherwise even stereo mix.", 0.0f, 0.0f, -0.3f,
+      {{30, 80, 300, 1200, 4000, 12000, 19500}},
+      {{0, 0.5f, 0.2f, 0.0f, 0.2f, 0.6f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 1.0f, 0.707f, 0.707f}} },
+    { "MASTERING | Midrange Translation", "A conservative midrange contour to improve balance across common playback systems.", 0.0f, 0.0f, -0.4f,
+      {{30, 80, 300, 1000, 3200, 9000, 19000}},
+      {{0, 0.2f, -0.4f, 0.2f, 0.3f, 0.0f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+    { "MASTERING | Streaming Headroom", "A restrained tonal starting point with conservative output level for delivery preparation.", 0.0f, 0.0f, -1.0f,
+      {{28, 70, 260, 900, 4200, 12000, 19500}},
+      {{0, 0.2f, -0.3f, 0.1f, 0.3f, 0.4f, 0}},
+      {{0.707f, 0.8f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} }
 
 }};
 
@@ -581,12 +664,48 @@ void AnalogEQAudioProcessor::setParameterValue(const juce::String& id, float new
         parameter->setValueNotifyingHost(parameter->convertTo0to1(newValue));
 }
 
+juce::StringArray AnalogEQAudioProcessor::getFactoryPresetCategories()
+{
+    return factoryPresetCategoryNames;
+}
+
 juce::StringArray AnalogEQAudioProcessor::getFactoryPresetNames()
 {
     juce::StringArray names;
     for (const auto& preset : factoryPresets)
         names.add(preset.name);
     return names;
+}
+
+juce::StringArray AnalogEQAudioProcessor::getFactoryPresetNames(int categoryIndex)
+{
+    juce::StringArray names;
+    if (!juce::isPositiveAndBelow(categoryIndex, factoryPresetCategoryNames.size()))
+        return names;
+
+    for (const auto& preset : factoryPresets)
+        if (getFactoryPresetCategory(preset) == categoryIndex)
+            names.add(preset.name);
+
+    return names;
+}
+
+int AnalogEQAudioProcessor::getFactoryPresetIndexForCategoryOption(int categoryIndex, int optionIndex)
+{
+    if (!juce::isPositiveAndBelow(categoryIndex, factoryPresetCategoryNames.size()) || optionIndex < 0)
+        return -1;
+
+    int currentOption = 0;
+    for (size_t i = 0; i < factoryPresets.size(); ++i)
+    {
+        if (getFactoryPresetCategory(factoryPresets[i]) == categoryIndex)
+        {
+            if (currentOption == optionIndex)
+                return static_cast<int>(i);
+            ++currentOption;
+        }
+    }
+    return -1;
 }
 
 juce::String AnalogEQAudioProcessor::getFactoryPresetDescription(int presetIndex)
