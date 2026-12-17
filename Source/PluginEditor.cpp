@@ -105,6 +105,38 @@ void EmberForgeLookAndFeel::drawToggleButton(juce::Graphics& g, juce::ToggleButt
                                               bool isMouseOverButton, bool isButtonDown)
 {
     auto bounds = button.getLocalBounds().toFloat();
+    const bool active = button.getToggleState();
+
+    // Narrow band switches use a compact illuminated power glyph.
+    if (bounds.getWidth() < 55.0f)
+    {
+        const float diameter = juce::jmin(18.0f, bounds.getHeight() - 2.0f);
+        const auto centre = bounds.getCentre();
+        const auto circle = juce::Rectangle<float>(centre.x - diameter * 0.5f,
+                                                     centre.y - diameter * 0.5f,
+                                                     diameter, diameter);
+        if (active)
+        {
+            g.setColour(juce::Colour(0xffff8c28).withAlpha(0.18f));
+            g.fillEllipse(circle.expanded(3.0f));
+        }
+        g.setColour(active ? juce::Colour(0xffffa33b) : juce::Colour(0xff78685a));
+        g.drawEllipse(circle, 1.6f);
+        juce::Path arc;
+        arc.addCentredArc(centre.x, centre.y, diameter * 0.28f, diameter * 0.28f,
+                          0.0f, juce::MathConstants<float>::pi * 0.18f,
+                          juce::MathConstants<float>::pi * 1.82f, true);
+        g.strokePath(arc, juce::PathStrokeType(1.7f, juce::PathStrokeType::curved,
+                                               juce::PathStrokeType::rounded));
+        g.drawLine(centre.x, circle.getY() - 1.0f, centre.x, centre.y - diameter * 0.03f, 1.8f);
+        if (isMouseOverButton || isButtonDown)
+        {
+            g.setColour(juce::Colour(0xffffd09a).withAlpha(0.55f));
+            g.drawEllipse(circle.expanded(2.5f), 1.0f);
+        }
+        return;
+    }
+
     g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
     g.setColour(juce::Colour(0xffe6d5c1));
     g.drawFittedText(button.getButtonText(), bounds.withRight(bounds.getRight() - 48.0f).toNearestInt(),
@@ -112,7 +144,6 @@ void EmberForgeLookAndFeel::drawToggleButton(juce::Graphics& g, juce::ToggleButt
 
     auto switchBounds = juce::Rectangle<float>(bounds.getRight() - 39.0f,
                                                 bounds.getCentreY() - 9.0f, 34.0f, 18.0f);
-    const bool active = button.getToggleState();
     g.setColour(juce::Colour(0xff050708));
     g.fillRoundedRectangle(switchBounds, 9.0f);
     g.setColour(active ? juce::Colour(0xffffa33b) : juce::Colour(0xff76685b));
@@ -559,7 +590,6 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
     g.setFont(juce::Font(juce::FontOptions(9.0f).withStyle("Bold")));
     g.drawText("STRING COUNT", 45, 296, 165, 16, juce::Justification::centredLeft);
     g.drawText("TUNING", 45, 372, 165, 16, juce::Justification::centredLeft);
-    g.drawText("FREQUENCY", 255, 458, 160, 18, juce::Justification::centredLeft);
 
     // Instrument bay on the left.
     const auto instrumentBay = juce::Rectangle<float>(26.0f * w / 1550.0f,
@@ -820,8 +850,8 @@ void AnalogEQAudioProcessorEditor::resized()
     set(tuningInfo, 43, 432, 170, 35);
 
     set(graphLegend, 247, 178, 360, 20);
-    graphBounds = { 258.0f * sx, 205.0f * sy,
-                    1128.0f * sx, 245.0f * sy };
+    graphBounds = { 270.0f * sx, 205.0f * sy,
+                    1116.0f * sx, 245.0f * sy };
 
     const int left = px(237);
     const int right = px(1520);
