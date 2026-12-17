@@ -668,17 +668,47 @@ void AnalogEQAudioProcessor::calculateEQResponse(const double* frequenciesHz,
     if (sr <= 0.0)
         return;
 
-    constexpr double twoPi = juce::MathConstants<double>::twoPi;
-    for (size_t band = 0; band < responseCoefficients.size(); ++band)
+    // Calculate from live APVTS values rather than coefficients last published by
+    // processBlock(). The graph therefore follows knob/node edits immediately,
+    // including while the host transport is stopped.
+    const auto safeFrequency = [sr](float frequency)
     {
-        if (!responseBandEnabled[band].load(std::memory_order_relaxed))
+        return juce::jlimit(10.0f, static_cast<float>(sr * 0.45), frequency);
+    };
+    const auto gainToLinear = [](float gainDb)
+    {
+        return juce::Decibels::decibelsToGain(gainDb);
+    };
+
+    std::array<std::array<float, 6>, 7> coefficients {};
+    coefficients[0] = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass(
+        sr, safeFrequency(value("HPFFREQ")), 0.707f);
+    coefficients[1] = juce::dsp::IIR::ArrayCoefficients<float>::makeLowShelf(
+        sr, safeFrequency(value("LOWFREQ")), value("LOWQ"), gainToLinear(value("LOWGAIN")));
+    coefficients[2] = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter(
+        sr, safeFrequency(value("LOWMIDFREQ")), value("LOWMIDQ"), gainToLinear(value("LOWMIDGAIN")));
+    coefficients[3] = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter(
+        sr, safeFrequency(value("MIDFREQ")), value("MIDQ"), gainToLinear(value("MIDGAIN")));
+    coefficients[4] = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter(
+        sr, safeFrequency(value("HIGHMIDFREQ")), value("HIGHMIDQ"), gainToLinear(value("HIGHMIDGAIN")));
+    coefficients[5] = juce::dsp::IIR::ArrayCoefficients<float>::makeHighShelf(
+        sr, safeFrequency(value("HIGHFREQ")), value("HIGHQ"), gainToLinear(value("HIGHGAIN")));
+    coefficients[6] = juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass(
+        sr, safeFrequency(value("LPFFREQ")), 0.707f);
+
+    constexpr double twoPi = juce::MathConstants<double>::twoPi;
+    for (size_t band = 0; band < coefficients.size(); ++band)
+    {
+        if (value(bandIDs[(int) band] + "ON") < 0.5f)
             continue;
 
-        const auto b0 = (double) responseCoefficients[band][0].load(std::memory_order_relaxed);
-        const auto b1 = (double) responseCoefficients[band][1].load(std::memory_order_relaxed);
-        const auto b2 = (double) responseCoefficients[band][2].load(std::memory_order_relaxed);
-        const auto a1 = (double) responseCoefficients[band][4].load(std::memory_order_relaxed);
-        const auto a2 = (double) responseCoefficients[band][5].load(std::memory_order_relaxed);
+        const auto& c = coefficients[band];
+        const double a0 = juce::jmax(1.0e-12, (double) c[3]);
+        const double b0 = (double) c[0] / a0;
+        const double b1 = (double) c[1] / a0;
+        const double b2 = (double) c[2] / a0;
+        const double a1 = (double) c[4] / a0;
+        const double a2 = (double) c[5] / a0;
 
         for (size_t point = 0; point < numPoints; ++point)
         {
@@ -759,13 +789,22 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
 
     if (canAnalyze)
     {
+        float blockPeak = 0.0f;
         for (int sample = 0; sample < numSamples; ++sample)
         {
             float mono = 0.0f;
             for (int channel = 0; channel < getTotalNumInputChannels(); ++channel)
-                mono += buffer.getSample(channel, sample);
+            {
+                const auto inputSample = buffer.getSample(channel, sample);
+                mono += inputSample;
+                blockPeak = juce::jmax(blockPeak, std::abs(inputSample));
+            }
             analyzerInputBuffer.setSample(0, sample, mono / static_cast<float>(inputChannels));
         }
+
+        const auto newDb = juce::Decibels::gainToDecibels(blockPeak, -60.0f);
+        const auto oldDb = inputMeterDb.load(std::memory_order_relaxed);
+        inputMeterDb.store(juce::jmax(newDb, oldDb - 0.8f), std::memory_order_relaxed);
     }
 
     updateFilters();
@@ -877,7 +916,18 @@ void AnalogEQAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     }
 
     if (canAnalyze)
+    {
+        float blockPeak = 0.0f;
+        for (int sample = 0; sample < numSamples; ++sample)
+            for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+                blockPeak = juce::jmax(blockPeak, std::abs(buffer.getSample(channel, sample)));
+
+        const auto newDb = juce::Decibels::gainToDecibels(blockPeak, -60.0f);
+        const auto oldDb = outputMeterDb.load(std::memory_order_relaxed);
+        outputMeterDb.store(juce::jmax(newDb, oldDb - 0.8f), std::memory_order_relaxed);
+
         pushAnalyzerSamples(analyzerPostEQBuffer, numSamples);
+    }
 }
 
 void AnalogEQAudioProcessor::getStateInformation(juce::MemoryBlock& destination)
