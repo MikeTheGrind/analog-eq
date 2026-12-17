@@ -48,7 +48,8 @@ private:
     AnalogEQAudioProcessor& processor;
     juce::Label brand, productName, footer, graphLegend;
     juce::ToggleButton suggestEQToggle;
-    juce::ComboBox presetSelector;
+    juce::TextButton suggestEQApplyButton { "APPLY SUGGESTION" };
+    juce::ComboBox presetCategorySelector, presetSelector;
     juce::ComboBox instrumentSelector, stringCountSelector, tuningSelector;
     juce::Label tuningSetupLabel, tuningInfo;
     juce::ToggleButton analogToggle;
@@ -84,9 +85,12 @@ private:
 
     void styleKnob(juce::Slider&);
     void refreshTuningSelector();
+    void refreshFactoryPresetSelector();
     void updateEQResponseCacheIfNeeded();
     float getCachedResponseAtFrequency(float frequency) const;
     void updateSuggestedEQ();
+    float getSuggestedCorrectionAtFrequency(float frequency) const;
+    void applySuggestedEQ();
     void timerCallback() override;
     float parameterValue(const juce::String& id) const;
     juce::Point<float> graphPointForBand(int band) const;
