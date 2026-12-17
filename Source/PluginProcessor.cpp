@@ -7,7 +7,7 @@ namespace
 const juce::StringArray bandIDs { "HPF", "LOW", "LOWMID", "MID", "HIGHMID", "HIGH", "LPF" };
 constexpr int fftHopSize = AnalogEQAudioProcessor::fftSize;
 const juce::StringArray factoryPresetCategoryNames {
-    "Drums", "Guitars", "Bass", "Vocal", "Mix", "Mastering"
+    "Drums", "Guitars", "Bass", "Vocal", "Mix", "Mastering", "Creative FX"
 };
 
 struct FactoryPreset
@@ -40,6 +40,9 @@ int getFactoryPresetCategory(const FactoryPreset& preset)
     if (name.startsWith("MASTERING |") || name == "Gentle Master")
         return 5;
 
+    if (name.startsWith("FX |"))
+        return 6;
+
     if (name.startsWith("MIX |") || name == "Init / Flat"
         || name == "Air & Clarity" || name == "Punchy Mix")
         return 4;
@@ -51,7 +54,7 @@ int getFactoryPresetCategory(const FactoryPreset& preset)
 // Profiles are starting points for different sources and arrangements.
 // Values are intentionally moderate; the correct setting depends on the recording,
 // tuning, pickups, microphone, arrangement and gain staging.
-const std::array<FactoryPreset, 93> factoryPresets {{
+const std::array<FactoryPreset, 107> factoryPresets {{
     { "Init / Flat", "Neutral starting point with no added EQ or saturation.", 0.0f, 0.0f, 0.0f,
       {{35, 100, 350, 1800, 5000, 12000, 19000}},
       {{0, 0, 0, 0, 0, 0, 0}},
@@ -448,7 +451,65 @@ const std::array<FactoryPreset, 93> factoryPresets {{
     { "MASTERING | Streaming Headroom", "A restrained tonal starting point with conservative output level for delivery preparation.", 0.0f, 0.0f, -1.0f,
       {{28, 70, 260, 900, 4200, 12000, 19500}},
       {{0, 0.2f, -0.3f, 0.1f, 0.3f, 0.4f, 0}},
-      {{0.707f, 0.8f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} }
+      {{0.707f, 0.8f, 1.0f, 1.0f, 0.95f, 0.707f, 0.707f}} },
+
+    // CREATIVE FX — tonal transformations built from the seven EQ bands and Analog Character.
+    { "FX | Telephone Handset", "Classic narrow telephone-band voice with reduced lows, softened top and forward midrange.", 2.0f, 10.0f, -1.2f,
+      {{300, 360, 750, 1450, 2850, 3400, 3600}},
+      {{0, -5.0f, -1.8f, 2.4f, 1.8f, -5.0f, 0}},
+      {{0.707f, 0.85f, 1.1f, 1.45f, 1.25f, 0.85f, 0.707f}} },
+    { "FX | Megaphone PA", "Aggressive small-PA voice with a nasal forward midrange and tightly limited bandwidth.", 8.0f, 24.0f, -1.5f,
+      {{330, 420, 850, 1500, 3200, 4900, 6200}},
+      {{0, -4.5f, -1.5f, 3.2f, 4.0f, -3.2f, 0}},
+      {{0.707f, 0.85f, 1.0f, 1.5f, 1.25f, 0.85f, 0.707f}} },
+    { "FX | AM Radio", "Nostalgic AM broadcast bandwidth with dense mids and a slightly gritty signal edge.", 12.0f, 30.0f, -1.4f,
+      {{140, 220, 650, 1550, 3600, 5200, 6200}},
+      {{0, -3.5f, -1.2f, 2.6f, 2.0f, -3.0f, 0}},
+      {{0.707f, 0.9f, 1.0f, 1.35f, 1.1f, 0.9f, 0.707f}} },
+    { "FX | Walkie Talkie", "Very restricted two-way radio character with a sharp, compressed-sounding mid focus.", 16.0f, 42.0f, -2.0f,
+      {{430, 520, 1050, 1750, 2750, 3100, 3400}},
+      {{0, -5.0f, 1.0f, 3.8f, 2.4f, -4.0f, 0}},
+      {{0.707f, 0.8f, 1.1f, 1.7f, 1.35f, 0.8f, 0.707f}} },
+    { "FX | Vintage Intercom", "Old building intercom voicing: boxy low mids, a focused speech band and a muted top.", 6.0f, 18.0f, -1.0f,
+      {{240, 300, 620, 1150, 2600, 3900, 4500}},
+      {{0, -3.0f, 2.0f, 2.5f, 1.2f, -3.5f, 0}},
+      {{0.707f, 0.9f, 1.2f, 1.4f, 1.1f, 0.9f, 0.707f}} },
+    { "FX | Pocket Transistor", "Tiny transistor-speaker impression with a papery centre and sharply curtailed extremes.", 5.0f, 16.0f, -1.0f,
+      {{380, 520, 950, 1900, 3600, 4300, 5100}},
+      {{0, -4.0f, 0.8f, 2.5f, 1.6f, -4.5f, 0}},
+      {{0.707f, 0.85f, 1.0f, 1.45f, 1.2f, 0.85f, 0.707f}} },
+    { "FX | Broken Speaker", "Ragged lo-fi speaker tone with uneven low mids, a brittle upper-mid edge and extra saturation.", 22.0f, 48.0f, -2.2f,
+      {{170, 260, 700, 1350, 4100, 5600, 6800}},
+      {{0, -3.0f, 2.0f, -1.2f, 3.5f, -2.8f, 0}},
+      {{0.707f, 0.9f, 1.45f, 1.0f, 1.55f, 0.9f, 0.707f}} },
+    { "FX | Underwater Voice", "Muted submerged impression with a low-mid bloom and strongly softened upper frequencies.", 3.0f, 8.0f, -1.0f,
+      {{55, 100, 260, 620, 1250, 1650, 1850}},
+      {{0, 1.0f, 2.0f, 1.2f, -2.5f, -5.0f, 0}},
+      {{0.707f, 0.9f, 1.15f, 1.0f, 1.2f, 0.9f, 0.707f}} },
+    { "FX | Hollow Robot", "Synthetic hollow voice colour with resonant mid bands and a restrained saturated edge.", 14.0f, 34.0f, -1.6f,
+      {{380, 500, 780, 1450, 2650, 5900, 7800}},
+      {{0, -3.5f, 3.2f, -1.8f, 3.8f, -1.5f, 0}},
+      {{0.707f, 0.85f, 2.0f, 1.0f, 2.1f, 0.85f, 0.707f}} },
+    { "FX | Alien Glass", "Unfamiliar glassy spectral contour with a hollow lower midrange and bright, narrow upper formants.", 10.0f, 28.0f, -1.8f,
+      {{650, 900, 1250, 2350, 5100, 9200, 12800}},
+      {{0, -4.0f, 2.0f, -2.5f, 4.2f, 1.2f, 0}},
+      {{0.707f, 0.9f, 1.8f, 1.0f, 2.0f, 0.9f, 0.707f}} },
+    { "FX | Neon Formant", "Stylised voice-like peaks at several formant regions for a vivid, animated-sounding tone.", 7.0f, 20.0f, -1.0f,
+      {{120, 180, 520, 1450, 3150, 7200, 10500}},
+      {{0, -2.5f, 3.0f, -1.5f, 3.5f, 1.0f, 0}},
+      {{0.707f, 0.9f, 1.8f, 1.0f, 1.65f, 0.9f, 0.707f}} },
+    { "FX | Shellac Gramophone", "Old record playback colour with a rounded bass, woody midrange and rolled-off shellac-era top.", 9.0f, 26.0f, -1.5f,
+      {{150, 210, 480, 1050, 2850, 4200, 5200}},
+      {{0, -2.5f, 1.8f, 1.2f, -0.5f, -4.0f, 0}},
+      {{0.707f, 0.9f, 1.15f, 1.0f, 1.0f, 0.85f, 0.707f}} },
+    { "FX | Lo-Fi Cassette", "Softened cassette-style bandwidth, slightly thickened mids and warm analogue drive.", 18.0f, 36.0f, -1.2f,
+      {{55, 90, 280, 900, 4200, 9800, 11200}},
+      {{0, 0.8f, -1.0f, 0.8f, -0.8f, -2.0f, 0}},
+      {{0.707f, 0.9f, 1.0f, 0.95f, 1.1f, 0.85f, 0.707f}} },
+    { "FX | Cathedral PA", "Distant public-address tone with reduced bass, a broad speech presence and a softened ceiling.", 5.0f, 14.0f, -1.2f,
+      {{260, 340, 700, 1750, 3400, 6200, 7200}},
+      {{0, -4.0f, 0.5f, 2.0f, 2.5f, -2.0f, 0}},
+      {{0.707f, 0.9f, 1.0f, 1.2f, 1.1f, 0.9f, 0.707f}} }
 
 }};
 
