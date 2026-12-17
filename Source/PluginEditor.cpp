@@ -101,6 +101,37 @@ void EmberForgeLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button
     g.drawRoundedRectangle(bounds, 5.0f, 1.0f);
 }
 
+void EmberForgeLookAndFeel::drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
+                                              bool isMouseOverButton, bool isButtonDown)
+{
+    auto bounds = button.getLocalBounds().toFloat();
+    g.setFont(juce::Font(juce::FontOptions(11.0f).withStyle("Bold")));
+    g.setColour(juce::Colour(0xffe6d5c1));
+    g.drawFittedText(button.getButtonText(), bounds.withRight(bounds.getRight() - 48.0f).toNearestInt(),
+                     juce::Justification::centredLeft, 1);
+
+    auto switchBounds = juce::Rectangle<float>(bounds.getRight() - 39.0f,
+                                                bounds.getCentreY() - 9.0f, 34.0f, 18.0f);
+    const bool active = button.getToggleState();
+    g.setColour(juce::Colour(0xff050708));
+    g.fillRoundedRectangle(switchBounds, 9.0f);
+    g.setColour(active ? juce::Colour(0xffffa33b) : juce::Colour(0xff76685b));
+    g.drawRoundedRectangle(switchBounds, 9.0f, 1.0f);
+
+    const float knobX = active ? switchBounds.getRight() - 9.0f : switchBounds.getX() + 9.0f;
+    g.setGradientFill(juce::ColourGradient(
+        active ? juce::Colour(0xffffd09a) : juce::Colour(0xffb7a89a),
+        knobX, switchBounds.getY(),
+        active ? juce::Colour(0xffcf6c20) : juce::Colour(0xff514940),
+        knobX, switchBounds.getBottom(), false));
+    g.fillEllipse(knobX - 6.0f, switchBounds.getCentreY() - 6.0f, 12.0f, 12.0f);
+    if (isMouseOverButton || isButtonDown)
+    {
+        g.setColour(juce::Colour(0xffffc27a).withAlpha(0.22f));
+        g.drawRoundedRectangle(switchBounds.expanded(2.0f), 11.0f, 1.0f);
+    }
+}
+
 AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcessor& p)
     : AudioProcessorEditor(&p), processor(p)
 {
@@ -191,8 +222,19 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
         b.title.setText(names[i], juce::dontSendNotification);
         b.title.setColour(juce::Label::textColourId, text);
         b.title.setJustificationType(juce::Justification::centred);
-        b.title.setFont(juce::Font(11.0f, juce::Font::bold));
+        b.title.setFont(juce::Font(juce::FontOptions(10.5f).withStyle("Bold")));
         addAndMakeVisible(b.title);
+
+        b.frequencyCaption.setText("FREQUENCY", juce::dontSendNotification);
+        b.gainCaption.setText("GAIN", juce::dontSendNotification);
+        b.qCaption.setText("Q / WIDTH", juce::dontSendNotification);
+        for (auto* caption : { &b.frequencyCaption, &b.gainCaption, &b.qCaption })
+        {
+            caption->setColour(juce::Label::textColourId, juce::Colour(0xffc49a73));
+            caption->setJustificationType(juce::Justification::centred);
+            caption->setFont(juce::Font(juce::FontOptions(8.5f).withStyle("Bold")));
+            addAndMakeVisible(*caption);
+        }
 
         styleKnob(b.frequency);
         styleKnob(b.gain);
@@ -256,6 +298,7 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
         presetSelector.addItem(factoryNames[i], i + 1);
 
     presetSelector.setSelectedId(1, juce::dontSendNotification);
+    presetSelector.setLookAndFeel(&emberLookAndFeel);
     presetSelector.setColour(juce::ComboBox::backgroundColourId, panel);
     presetSelector.setColour(juce::ComboBox::textColourId, text);
     addAndMakeVisible(presetSelector);
@@ -487,7 +530,7 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
         if (bands[i] == nullptr)
             continue;
         auto card = bands[i]->title.getBounds().toFloat().expanded(6.0f, 7.0f);
-        card.setBottom(juce::jmin(card.getBottom() + 255.0f * (h / 950.0f), h - 17.0f));
+        card.setBottom(juce::jmin(card.getBottom() + 270.0f * (h / 950.0f), h - 17.0f));
         g.setGradientFill(juce::ColourGradient(juce::Colour(0xff393027), card.getX(), card.getY(),
                                                juce::Colour(0xff111416), card.getRight(), card.getBottom(), false));
         g.fillRoundedRectangle(card, 8.0f);
@@ -665,16 +708,26 @@ void AnalogEQAudioProcessorEditor::resized()
 
         if (i == 0 || i == 6)
         {
-            b.frequency.setBounds(x + (width - px(100)) / 2, py(478), px(100), py(145));
+            const int knobWidth = px(100);
+            const int knobX = x + (width - knobWidth) / 2;
+            b.frequencyCaption.setBounds(knobX, py(478), knobWidth, py(14));
+            b.frequency.setBounds(knobX, py(492), knobWidth, py(130));
+            b.gainCaption.setBounds(0, 0, 0, 0);
             b.gain.setBounds(0, 0, 0, 0);
+            b.qCaption.setBounds(0, 0, 0, 0);
             b.q.setBounds(0, 0, 0, 0);
         }
         else
         {
             const int small = (width - px(8)) / 2;
-            b.frequency.setBounds(x, py(478), small, py(142));
-            b.gain.setBounds(x + small + px(8), py(478), small, py(142));
-            b.q.setBounds(x + (width - px(100)) / 2, py(615), px(100), py(125));
+            b.frequencyCaption.setBounds(x, py(478), small, py(14));
+            b.gainCaption.setBounds(x + small + px(8), py(478), small, py(14));
+            b.frequency.setBounds(x, py(492), small, py(128));
+            b.gain.setBounds(x + small + px(8), py(492), small, py(128));
+            const int qWidth = px(100);
+            const int qX = x + (width - qWidth) / 2;
+            b.qCaption.setBounds(qX, py(615), qWidth, py(14));
+            b.q.setBounds(qX, py(629), qWidth, py(110));
         }
     }
 
