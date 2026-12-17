@@ -1,6 +1,19 @@
 #pragma once
 #include "PluginProcessor.h"
 
+class EmberForgeLookAndFeel final : public juce::LookAndFeel_V4
+{
+public:
+    void drawRotarySlider(juce::Graphics&, int x, int y, int width, int height,
+                          float sliderPosProportional, float rotaryStartAngle,
+                          float rotaryEndAngle, juce::Slider&) override;
+    void drawComboBox(juce::Graphics&, int width, int height, bool isButtonDown,
+                      int buttonX, int buttonY, int buttonW, int buttonH,
+                      juce::ComboBox&) override;
+    void drawButtonBackground(juce::Graphics&, juce::Button&, const juce::Colour&,
+                              bool isMouseOverButton, bool isButtonDown) override;
+};
+
 class AnalogEQAudioProcessorEditor final : public juce::AudioProcessorEditor,
                                            private juce::Timer
 {
@@ -27,6 +40,7 @@ private:
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> qAttachment;
     };
 
+    EmberForgeLookAndFeel emberLookAndFeel; // Must outlive all child controls.
     AnalogEQAudioProcessor& processor;
     juce::Label brand, productName, footer, graphLegend;
     juce::ComboBox presetSelector;
