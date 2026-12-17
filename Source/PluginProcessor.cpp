@@ -341,7 +341,7 @@ const std::array<FactoryPreset, 80> factoryPresets {{
       {{28, 58, 190, 650, 1800, 5000, 10500}},
       {{0, 2.0f, -2.2f, 0.4f, 1.8f, 0.5f, 0}},
       {{0.707f, 0.9f, 1.1f, 0.95f, 0.9f, 0.707f, 0.707f}}, 1, 5, "B Standard" },
-    { "BASS | 5-String Drop A", "Extended low-A bass with carefully controlled sub energy and attack.", 12.0f, 22.0f, -1.0f,
+    { "BASS | 5-String Drop A Tight", "Extended low-A bass with carefully controlled sub energy and attack.", 12.0f, 22.0f, -1.0f,
       {{25, 52, 175, 580, 1700, 4800, 9800}},
       {{0, 2.0f, -2.0f, 0.5f, 2.0f, 0.4f, 0}},
       {{0.707f, 0.9f, 1.1f, 0.95f, 0.85f, 0.707f, 0.707f}}, 1, 5, "Drop A" },
