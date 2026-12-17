@@ -187,6 +187,20 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
     graphLegend.setFont(juce::Font(11.0f, juce::Font::bold));
     addAndMakeVisible(graphLegend);
 
+    suggestEQToggle.setLookAndFeel(&emberLookAndFeel);
+    suggestEQToggle.setButtonText("EQ SUGGESTION");
+    suggestEQToggle.setColour(juce::ToggleButton::textColourId, text);
+    suggestEQToggle.setTooltip("Show a suggested corrective EQ contour based on the incoming spectrum. It does not change your EQ settings.");
+    addAndMakeVisible(suggestEQToggle);
+    suggestEQToggle.onClick = [this]
+    {
+        suggestionAvailable = false;
+        suggestionUpdateCounter = 0;
+        if (suggestEQToggle.getToggleState())
+            updateSuggestedEQ();
+        repaint(graphBounds.toNearestInt());
+    };
+
     // Instrument, string-count and tuning selectors are serialized APVTS choices.
     tuningSetupLabel.setText("INSTRUMENT", juce::dontSendNotification);
     tuningSetupLabel.setColour(juce::Label::textColourId, gold);
@@ -453,6 +467,7 @@ AnalogEQAudioProcessorEditor::AnalogEQAudioProcessorEditor(AnalogEQAudioProcesso
 
     // Compact default size; the editor remains freely resizable within safe limits.
     setSize(1370, 885);
+    updateEQResponseCacheIfNeeded();
 }
 
 AnalogEQAudioProcessorEditor::~AnalogEQAudioProcessorEditor()
@@ -487,6 +502,163 @@ float AnalogEQAudioProcessorEditor::graphYForDb(float db, const juce::Rectangle<
     return bounds.getBottom() - ((clamped + 18.0f) / 36.0f) * bounds.getHeight();
 }
 
+void AnalogEQAudioProcessorEditor::updateEQResponseCacheIfNeeded()
+{
+    std::array<float, 28> currentParameters {};
+    for (int band = 0; band < 7; ++band)
+    {
+        const auto offset = (size_t)band * 4;
+        currentParameters[offset] = parameterValue(ids[band] + "FREQ");
+        currentParameters[offset + 1] = parameterValue(ids[band] + "GAIN");
+        currentParameters[offset + 2] = parameterValue(ids[band] + "Q");
+        currentParameters[offset + 3] = parameterValue(ids[band] + "ON");
+    }
+
+    const auto sampleRate = processor.getAnalysisSampleRate();
+    bool changed = !eqResponseCacheValid || sampleRate != cachedEqSampleRate;
+    for (size_t i = 0; i < currentParameters.size() && !changed; ++i)
+        changed = currentParameters[i] != cachedEqParameterValues[i];
+
+    if (!changed)
+        return;
+
+    constexpr double logFrequencyRange = std::log(maxFrequency / minFrequency);
+    for (int point = 0; point < curvePoints; ++point)
+    {
+        const auto proportion = (double)point / (curvePoints - 1);
+        responseFrequenciesHz[(size_t)point] = minFrequency * std::exp(logFrequencyRange * proportion);
+    }
+
+    processor.calculateEQResponse(responseFrequenciesHz.data(), responseDbCache.data(),
+                                   responseDbCache.size());
+    cachedEqParameterValues = currentParameters;
+    cachedEqSampleRate = sampleRate;
+    eqResponseCacheValid = true;
+}
+
+float AnalogEQAudioProcessorEditor::getCachedResponseAtFrequency(float frequency) const
+{
+    if (!eqResponseCacheValid)
+        return 0.0f;
+
+    const auto safeFrequency = juce::jlimit((float)minFrequency, (float)maxFrequency, frequency);
+    const auto proportion = std::log((double)safeFrequency / minFrequency)
+                          / std::log(maxFrequency / minFrequency);
+    const auto position = juce::jlimit(0.0, (double)(curvePoints - 1),
+                                       proportion * (curvePoints - 1));
+    const auto lower = (int)std::floor(position);
+    const auto upper = juce::jmin(lower + 1, curvePoints - 1);
+    const auto blend = position - lower;
+    return (float)(responseDbCache[(size_t)lower]
+                 + (responseDbCache[(size_t)upper] - responseDbCache[(size_t)lower]) * blend);
+}
+
+void AnalogEQAudioProcessorEditor::updateSuggestedEQ()
+{
+    if (!suggestEQToggle.getToggleState())
+    {
+        suggestionAvailable = false;
+        return;
+    }
+
+    const auto sampleRate = processor.getAnalysisSampleRate();
+    if (sampleRate <= 0.0 || processor.getInputMeterDb() <= -58.0f)
+    {
+        suggestionAvailable = false;
+        return;
+    }
+
+    std::array<float, curvePoints> measuredDb {};
+    std::array<float, curvePoints> smoothedDb {};
+    std::array<float, curvePoints> residualDb {};
+
+    constexpr double logFrequencyRange = std::log(maxFrequency / minFrequency);
+    for (int point = 0; point < curvePoints; ++point)
+    {
+        const auto proportion = (double)point / (curvePoints - 1);
+        const auto frequency = minFrequency * std::exp(logFrequencyRange * proportion);
+        const auto fractionalBin = frequency * AnalogEQAudioProcessor::fftSize / sampleRate;
+        const auto bin = juce::jlimit(1.0, (double)(AnalogEQAudioProcessor::fftBins - 1), fractionalBin);
+        const auto lowerBin = (int)std::floor(bin);
+        const auto upperBin = juce::jmin(lowerBin + 1, AnalogEQAudioProcessor::fftBins - 1);
+        const auto blend = (float)(bin - lowerBin);
+        const auto lower = processor.getSpectrumMagnitude(false, lowerBin);
+        const auto upper = processor.getSpectrumMagnitude(false, upperBin);
+        const auto magnitude = juce::jmax(1.0e-7f, lower + (upper - lower) * blend);
+        measuredDb[(size_t)point] = juce::Decibels::gainToDecibels(magnitude, -90.0f);
+    }
+
+    // Smooth over roughly one-third octave before estimating broad tonal irregularities.
+    constexpr int envelopeRadius = 4;
+    for (int point = 0; point < curvePoints; ++point)
+    {
+        float weightedSum = 0.0f;
+        float weightTotal = 0.0f;
+        for (int offset = -envelopeRadius; offset <= envelopeRadius; ++offset)
+        {
+            const int index = point + offset;
+            if (index < 0 || index >= curvePoints)
+                continue;
+            const float weight = (float)(envelopeRadius + 1 - std::abs(offset));
+            weightedSum += measuredDb[(size_t)index] * weight;
+            weightTotal += weight;
+        }
+        smoothedDb[(size_t)point] = weightedSum / juce::jmax(1.0f, weightTotal);
+    }
+
+    // Preserve the broad spectral tilt and suggest corrections only for local excesses or dips.
+    double meanX = 0.0;
+    double meanY = 0.0;
+    for (int point = 0; point < curvePoints; ++point)
+    {
+        const auto frequency = responseFrequenciesHz[(size_t)point];
+        const auto octavePosition = std::log2(juce::jmax(1.0, frequency) / 1000.0);
+        meanX += octavePosition;
+        meanY += smoothedDb[(size_t)point];
+    }
+    meanX /= curvePoints;
+    meanY /= curvePoints;
+
+    double covariance = 0.0;
+    double variance = 0.0;
+    for (int point = 0; point < curvePoints; ++point)
+    {
+        const auto octavePosition = std::log2(juce::jmax(1.0, responseFrequenciesHz[(size_t)point]) / 1000.0);
+        const auto centredX = octavePosition - meanX;
+        covariance += centredX * (smoothedDb[(size_t)point] - meanY);
+        variance += centredX * centredX;
+    }
+    const auto slope = variance > 0.0 ? covariance / variance : 0.0;
+
+    for (int point = 0; point < curvePoints; ++point)
+    {
+        const auto octavePosition = std::log2(juce::jmax(1.0, responseFrequenciesHz[(size_t)point]) / 1000.0);
+        const auto broadTrend = meanY + slope * (octavePosition - meanX);
+        residualDb[(size_t)point] = (float)(broadTrend - smoothedDb[(size_t)point]);
+    }
+
+    // A final wide smoothing keeps the suggested contour realistic for a seven-band EQ.
+    constexpr int correctionRadius = 7;
+    for (int point = 0; point < curvePoints; ++point)
+    {
+        float weightedSum = 0.0f;
+        float weightTotal = 0.0f;
+        for (int offset = -correctionRadius; offset <= correctionRadius; ++offset)
+        {
+            const int index = point + offset;
+            if (index < 0 || index >= curvePoints)
+                continue;
+            const float weight = (float)(correctionRadius + 1 - std::abs(offset));
+            weightedSum += residualDb[(size_t)index] * weight;
+            weightTotal += weight;
+        }
+        suggestedEqDb[(size_t)point] = juce::jlimit(-6.0f, 6.0f,
+            weightedSum / juce::jmax(1.0f, weightTotal));
+    }
+
+    suggestionAvailable = true;
+}
+
 juce::Point<float> AnalogEQAudioProcessorEditor::graphPointForBand(int band) const
 {
     const auto frequency = parameterValue(ids[band] + "FREQ");
@@ -495,9 +667,8 @@ juce::Point<float> AnalogEQAudioProcessorEditor::graphPointForBand(int band) con
                           / std::log((float)(maxFrequency / minFrequency));
     const auto x = graphBounds.getX() + proportion * graphBounds.getWidth();
     const double frequencyHz = static_cast<double>(frequency);
-    double combinedResponseDb = 0.0;
-    processor.calculateEQResponse(&frequencyHz, &combinedResponseDb, 1);
-    const auto y = graphYForDb((float)combinedResponseDb, graphBounds);
+    const auto combinedResponseDb = getCachedResponseAtFrequency(frequency);
+    const auto y = graphYForDb(combinedResponseDb, graphBounds);
     return { x, y };
 }
 
@@ -569,7 +740,7 @@ void AnalogEQAudioProcessorEditor::drawSpectrum(juce::Graphics& g, bool postEQ, 
     }
 
     g.setColour(colour);
-    g.strokePath(spectrumPath, juce::PathStrokeType(postEQ ? 1.8f : 1.25f));
+    g.strokePath(spectrumPath, juce::PathStrokeType(postEQ ? 1.45f : 2.2f));
 }
 
 void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
@@ -757,39 +928,50 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
     }
 
     // Live input/output spectra are intentionally quieter than the EQ response.
-    drawSpectrum(g, false, inputSpectrumColour.withAlpha(0.46f));
-    drawSpectrum(g, true, juce::Colour(0xffffb14d).withAlpha(0.28f));
+    // Draw post-EQ first, then the brighter pre-EQ trace so it remains visible when the curves overlap.
+    drawSpectrum(g, true, juce::Colour(0xffffb14d).withAlpha(0.72f));
+    drawSpectrum(g, false, inputSpectrumColour.withAlpha(0.96f));
 
-    // The live curve reads current parameters directly, so it remains responsive while playback is stopped.
-    std::array<double, curvePoints> frequenciesHz {};
-    std::array<double, curvePoints> responseDb {};
-    for (int i = 0; i < curvePoints; ++i)
-    {
-        const auto proportion = (double)i / (curvePoints - 1);
-        frequenciesHz[(size_t)i] = minFrequency * std::pow(maxFrequency / minFrequency, proportion);
-    }
-    processor.calculateEQResponse(frequenciesHz.data(), responseDb.data(), responseDb.size());
-
+    // The cached EQ response is recalculated only when a band parameter or sample rate changes.
     juce::Path responsePath;
-    for (int i = 0; i < curvePoints; ++i)
+    if (eqResponseCacheValid)
     {
-        const auto x = graphBounds.getX() + graphBounds.getWidth() * (float)i / (curvePoints - 1);
-        const auto y = graphYForDb((float)responseDb[(size_t)i], graphBounds);
-        if (i == 0)
-            responsePath.startNewSubPath(x, y);
-        else
-            responsePath.lineTo(x, y);
+        for (int i = 0; i < curvePoints; ++i)
+        {
+            const auto x = graphBounds.getX() + graphBounds.getWidth() * (float)i / (curvePoints - 1);
+            const auto y = graphYForDb((float)responseDbCache[(size_t)i], graphBounds);
+            if (i == 0)
+                responsePath.startNewSubPath(x, y);
+            else
+                responsePath.lineTo(x, y);
+        }
+
+        auto fill = responsePath;
+        fill.lineTo(graphBounds.getRight(), graphYForDb(0.0f, graphBounds));
+        fill.lineTo(graphBounds.getX(), graphYForDb(0.0f, graphBounds));
+        fill.closeSubPath();
+        g.setColour(juce::Colour(0x55ff8d24));
+        g.fillPath(fill);
+        g.setColour(juce::Colour(0xffffbd72));
+        g.strokePath(responsePath, juce::PathStrokeType(2.7f));
     }
 
-    // Amber area fill is anchored to the 0 dB line; the stroke stays crisp above it.
-    auto fill = responsePath;
-    fill.lineTo(graphBounds.getRight(), graphYForDb(0.0f, graphBounds));
-    fill.lineTo(graphBounds.getX(), graphYForDb(0.0f, graphBounds));
-    fill.closeSubPath();
-    g.setColour(juce::Colour(0x55ff8d24));
-    g.fillPath(fill);
-    g.setColour(juce::Colour(0xffffbd72));
-    g.strokePath(responsePath, juce::PathStrokeType(2.7f));
+    // Advisory corrective contour derived from the incoming spectrum. It never writes parameters.
+    if (suggestEQToggle.getToggleState() && suggestionAvailable)
+    {
+        juce::Path suggestionPath;
+        for (int i = 0; i < curvePoints; ++i)
+        {
+            const auto x = graphBounds.getX() + graphBounds.getWidth() * (float)i / (curvePoints - 1);
+            const auto y = graphYForDb(suggestedEqDb[(size_t)i], graphBounds);
+            if (i == 0)
+                suggestionPath.startNewSubPath(x, y);
+            else
+                suggestionPath.lineTo(x, y);
+        }
+        g.setColour(juce::Colour(0xffb69cff).withAlpha(0.96f));
+        g.strokePath(suggestionPath, juce::PathStrokeType(2.3f));
+    }
 
     // Draggable control handles.
     for (int band = 0; band < 7; ++band)
@@ -842,11 +1024,26 @@ void AnalogEQAudioProcessorEditor::paint(juce::Graphics& g)
     g.setColour(text);
     g.drawText("INPUT", (int)graphBounds.getX() + 24, (int)graphBounds.getY() + 5, 48, 16,
                juce::Justification::centredLeft);
-    g.setColour(juce::Colour(0xffffb45b));
+    g.setColour(juce::Colour(0xffffb14d));
     g.fillEllipse(graphBounds.getX() + 78.0f, graphBounds.getY() + 10.0f, 7.0f, 7.0f);
     g.setColour(text);
-    g.drawText("EQ RESPONSE", (int)graphBounds.getX() + 90, (int)graphBounds.getY() + 5, 100, 16,
+    g.drawText("OUTPUT", (int)graphBounds.getX() + 90, (int)graphBounds.getY() + 5, 58, 16,
                juce::Justification::centredLeft);
+    g.setColour(juce::Colour(0xffffbd72));
+    g.drawLine(graphBounds.getX() + 161.0f, graphBounds.getY() + 13.0f,
+               graphBounds.getX() + 177.0f, graphBounds.getY() + 13.0f, 2.0f);
+    g.setColour(text);
+    g.drawText("EQ RESPONSE", (int)graphBounds.getX() + 182, (int)graphBounds.getY() + 5, 88, 16,
+               juce::Justification::centredLeft);
+    if (suggestEQToggle.getToggleState())
+    {
+        g.setColour(juce::Colour(0xffb69cff));
+        g.drawLine(graphBounds.getX() + 279.0f, graphBounds.getY() + 13.0f,
+                   graphBounds.getX() + 295.0f, graphBounds.getY() + 13.0f, 2.0f);
+        g.setColour(text);
+        g.drawText("SUGGESTION", (int)graphBounds.getX() + 300, (int)graphBounds.getY() + 5, 82, 16,
+                   juce::Justification::centredLeft);
+    }
 
     g.setColour(juce::Colour(0xffd39b69).withAlpha(0.7f));
     g.fillEllipse(15.0f, h - 18.0f, 4.0f, 4.0f);
@@ -884,6 +1081,7 @@ void AnalogEQAudioProcessorEditor::resized()
     set(tuningInfo, 43, 432, 170, 35);
 
     set(graphLegend, 247, 178, 360, 20);
+    set(suggestEQToggle, 1168, 177, 174, 24);
     graphBounds = { 270.0f * sx, 205.0f * sy,
                     1116.0f * sx, 245.0f * sy };
 
@@ -987,7 +1185,8 @@ void AnalogEQAudioProcessorEditor::mouseDrag(const juce::MouseEvent& event)
         setParameterFromGesture(draggedGain, correctedGain);
     }
 
-    repaint();
+    updateEQResponseCacheIfNeeded();
+    repaint(graphBounds.toNearestInt());
 }
 
 void AnalogEQAudioProcessorEditor::mouseUp(const juce::MouseEvent&)
@@ -1075,5 +1274,17 @@ void AnalogEQAudioProcessorEditor::timerCallback()
         || tuningChoice != lastTuningChoice)
         refreshTuningSelector();
 
-    repaint();
+    updateEQResponseCacheIfNeeded();
+
+    if (suggestEQToggle.getToggleState() && ++suggestionUpdateCounter >= 4)
+    {
+        suggestionUpdateCounter = 0;
+        updateSuggestedEQ();
+    }
+
+    // The live analyser occupies only the graph region; do not repaint the full chassis 20 times per second.
+    if (graphBounds.isEmpty())
+        repaint();
+    else
+        repaint(graphBounds.toNearestInt());
 }
