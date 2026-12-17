@@ -1,10 +1,7 @@
 name: Build Analog EQ
 
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
+  # Builds are run locally by default. Keep manual dispatch available for occasional CI checks.
   workflow_dispatch:
 
 concurrency:
