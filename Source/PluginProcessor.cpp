@@ -334,6 +334,11 @@ AnalogEQAudioProcessor::AnalogEQAudioProcessor()
         sample.store(0.0f, std::memory_order_relaxed);
     for (auto& sample : outputSpectrum)
         sample.store(0.0f, std::memory_order_relaxed);
+    for (auto& band : responseCoefficients)
+        for (auto& coefficient : band)
+            coefficient.store(0.0f, std::memory_order_relaxed);
+    for (auto& enabled : responseBandEnabled)
+        enabled.store(false, std::memory_order_relaxed);
 
     for (int i = 0; i < bandIDs.size(); ++i)
     {
@@ -534,6 +539,8 @@ bool AnalogEQAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) 
 
 void AnalogEQAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
+    // Force coefficient recalculation when the host changes the sample rate.
+    filterParametersInitialised = false;
     spec.sampleRate = sampleRate;
     spec.maximumBlockSize = static_cast<juce::uint32>(samplesPerBlock);
     spec.numChannels = static_cast<juce::uint32>(getTotalNumOutputChannels());
